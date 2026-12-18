@@ -1,0 +1,40 @@
+
+@media (max-width: 700px) {
+    :root {
+        --sidebar-width: 100%;
+    }
+
+    .sidebar {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .main-content {
+        display: none;
+    }
+
+    .app.chat-open .sidebar {
+        display: none;
+    }
+
+    .app.chat-open .main-content {
+        display: flex;
+        width: 100%;
+    }
+
+    .chat-header {
+        padding: 0 14px;
+    }
+
+    .messages-area {
+        padding: 15px;
+    }
+
+    .message-footer {
+        padding: 12px;
+    }
+
+    .welcome-screen h1 {
+        font-size: 19px;
+    }
+}

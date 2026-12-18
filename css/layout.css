@@ -1,0 +1,229 @@
+
+/* ОСНОВНОЙ МАКЕТ */
+
+.app {
+    display: flex;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+}
+
+/* БОКОВАЯ ПАНЕЛЬ */
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    width: var(--sidebar-width);
+    min-width: var(--sidebar-width);
+    height: 100%;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    position: relative;
+}
+
+/* ВЕРХНЯЯ ПАНЕЛЬ САЙДБАРА */
+
+.sidebar-header {
+    height: 64px;
+    min-height: 64px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+}
+
+/* ПОИСК */
+
+.search-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 42px;
+    margin: 4px 14px 20px;
+    padding: 0 13px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface);
+    color: var(--text-secondary);
+}
+
+.search-box input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+}
+
+/* СПИСОК ЧАТОВ */
+
+.sidebar-section {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px 12px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+}
+
+.section-count {
+    font-size: 11px;
+}
+
+/* ОСНОВНАЯ ОБЛАСТЬ */
+
+.main-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    background: var(--bg);
+}
+
+/* ВЕРХНЯЯ ПАНЕЛЬ ЧАТА */
+
+.chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 72px;
+    min-height: 72px;
+    padding: 0 26px;
+    border-bottom: 1px solid var(--border);
+    background: var(--sidebar);
+}
+
+.chat-header-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.chat-header-info > div:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.chat-header-info strong {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.chat-header-info span {
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+/* КНОПКИ СПРАВА */
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ОБЛАСТЬ СООБЩЕНИЙ */
+
+.messages-area {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 24px 30px;
+}
+
+/* НИЖНЯЯ ПАНЕЛЬ */
+
+.message-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 78px;
+    padding: 12px 26px;
+    border-top: 1px solid var(--border);
+    background: var(--sidebar);
+}
+
+/* ФОРМА СООБЩЕНИЯ */
+
+.message-form {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: 10px;
+    height: 46px;
+    padding: 0 7px 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface);
+}
+
+.message-form input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+}
+
+.message-form input::placeholder {
+    color: var(--text-secondary);
+}
+
+/* АДАПТАЦИЯ */
+
+@media (max-width: 700px) {
+    .chat-header {
+        height: 62px;
+        min-height: 62px;
+        padding: 0 14px;
+    }
+
+    .message-footer {
+        min-height: 68px;
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .messages-area {
+        padding: 16px 12px;
+    }
+
+    .header-actions {
+        gap: 2px;
+    }
+}
+
+/* СКРЫВАЕМ ШАПКУ, ЕСЛИ ЧАТ НЕ ВЫБРАН */
+
+.app:not(.chat-open) .chat-header {
+    display: none;
+}
+
+/* ПУСТАЯ ОБЛАСТЬ ДО ВЫБОРА ЧАТА */
+
+.app:not(.chat-open) .messages-area {
+    border: none;
+}
