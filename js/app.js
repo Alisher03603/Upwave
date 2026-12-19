@@ -249,7 +249,9 @@ function initMessages() {
 
 async function initApp() {
     initTheme();
-    initMenu();
+
+    // Меню доступно только владельцу
+    initMenu(currentUser);
 
     // Управление приглашениями (только для владельца)
     initInviteManager(currentUser);

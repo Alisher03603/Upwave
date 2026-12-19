@@ -1,10 +1,19 @@
 
 import { openProfile } from "../pages/profile.js";
 
-export function initMenu() {
+export function initMenu(currentUser) {
     const button = document.getElementById("menuButton");
     const popup = document.getElementById("menuPopup");
     const profileButton = document.getElementById("profileButton");
+
+    // Меню доступно только владельцу
+    if (currentUser?.role !== "owner") {
+        button.hidden = true;
+        popup.hidden = true;
+        return;
+    }
+
+    button.hidden = false;
 
     function closeMenu() {
         popup.hidden = true;
