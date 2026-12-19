@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="css/profile.css">
     <link rel="stylesheet" href="css/auth.css">
     <link rel="stylesheet" href="css/new-chat.css">
+    <link rel="stylesheet" href="css/invite-manager.css">
 
     <style>
         body:not(.app-ready) #authScreen,
@@ -35,8 +36,6 @@
     <section class="auth-screen" id="authScreen">
 
         <div class="auth-card">
-
-            <!-- ВХОД -->
 
             <form class="auth-form" id="loginForm">
 
@@ -197,13 +196,23 @@
 
                 <div class="menu-popup" id="menuPopup" hidden>
 
-                    <button class="menu-item" id="profileButton">
+                    <button class="menu-item" id="profileButton" type="button">
                         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="8" r="4" />
                             <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
                         </svg>
                         <span>Профиль</span>
+                    </button>
+
+                    <button class="menu-item" id="inviteManagerButton" type="button" hidden>
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 5v14" />
+                            <path d="M5 12h14" />
+                            <circle cx="12" cy="12" r="9" />
+                        </svg>
+                        <span>Приглашения</span>
                     </button>
 
                 </div>
@@ -424,6 +433,80 @@
                 <div class="profile-field">
                     <span>О себе</span>
                     <strong id="profileBio">Пока ничего не указано</strong>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- ОКНО УПРАВЛЕНИЯ ПРИГЛАШЕНИЯМИ -->
+
+    <section class="invite-manager-overlay" id="inviteManagerOverlay" hidden>
+
+        <div class="invite-manager-modal" role="dialog" aria-modal="true" aria-labelledby="inviteManagerTitle">
+
+            <header class="invite-manager-header">
+
+                <div>
+                    <h2 id="inviteManagerTitle">Приглашения</h2>
+                    <p>Управление доступом к регистрации</p>
+                </div>
+
+                <button class="icon-button" id="closeInviteManager" type="button" aria-label="Закрыть окно">
+                    ×
+                </button>
+
+            </header>
+
+            <div class="invite-manager-content">
+
+                <div class="invite-manager-description">
+                    Создавай одноразовые коды, с помощью которых новые пользователи смогут зарегистрироваться в Upwave.
+                </div>
+
+                <button class="invite-create-button" id="createInviteButton" type="button">
+                    Создать приглашение
+                </button>
+
+                <div class="invite-code-section">
+
+                    <label for="inviteCode">Созданный код</label>
+
+                    <div class="invite-code-container">
+
+                        <input type="text" id="inviteCode" placeholder="Код появится здесь" readonly>
+
+                        <button class="invite-copy-button" id="copyInviteButton" type="button">
+                            Копировать
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <p class="invite-manager-message" id="inviteManagerMessage" role="status" aria-live="polite"></p>
+
+                <div class="invite-manager-note">
+                    Каждый созданный код рассчитан на одну регистрацию. Передавай его только тому, кого хочешь
+                    пригласить.
+                </div>
+
+                <div class="invite-list-section">
+
+                    <div class="invite-list-heading">
+                        <h3>Все приглашения</h3>
+
+                        <span>История и управление</span>
+                    </div>
+
+                    <div class="invite-list" id="inviteList">
+
+                        <p class="invite-loading">Открой панель для загрузки приглашений.</p>
+
+                    </div>
+
                 </div>
 
             </div>

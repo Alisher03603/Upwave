@@ -1,0 +1,487 @@
+
+/* ==============================
+   ОКНО УПРАВЛЕНИЯ ПРИГЛАШЕНИЯМИ
+============================== */
+
+.invite-manager-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: blur(5px);
+}
+
+.invite-manager-overlay[hidden] {
+    display: none;
+}
+
+/* ==============================
+   ОСНОВНОЕ ОКНО
+============================== */
+
+.invite-manager-modal {
+    width: 100%;
+    max-width: 500px;
+    max-height: min(85vh, 760px);
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+
+    background: var(--surface, #1b2933);
+    color: var(--text, #f1f5f7);
+
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+    border-radius: 16px;
+
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3);
+
+    animation: inviteModalAppear 0.2s ease;
+}
+
+@keyframes inviteModalAppear {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ==============================
+   ШАПКА
+============================== */
+
+.invite-manager-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 15px;
+    padding: 22px;
+
+    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.invite-manager-header h2 {
+    margin: 0;
+
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.invite-manager-header p {
+    margin: 5px 0 0;
+
+    color: var(--text-secondary, #91a1ab);
+    font-size: 13px;
+}
+
+/* ==============================
+   СОДЕРЖИМОЕ
+============================== */
+
+.invite-manager-content {
+    display: flex;
+    flex-direction: column;
+
+    gap: 18px;
+    padding: 22px;
+
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.invite-manager-description {
+    color: var(--text-secondary, #91a1ab);
+
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* ==============================
+   КНОПКА СОЗДАНИЯ
+============================== */
+
+.invite-create-button {
+    width: 100%;
+    min-height: 46px;
+
+    padding: 12px 18px;
+
+    border: none;
+    border-radius: 10px;
+
+    background: var(--accent, #36c5d6);
+    color: #101820;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease,
+        opacity 0.2s ease;
+}
+
+.invite-create-button:hover {
+    background: var(--accent-hover, #28aabb);
+}
+
+.invite-create-button:active {
+    transform: scale(0.98);
+}
+
+.invite-create-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* ==============================
+   ПОЛЕ КОДА
+============================== */
+
+.invite-code-section {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.invite-code-section label {
+    color: var(--text-secondary, #91a1ab);
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.invite-code-container {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.invite-code-container input {
+    min-width: 0;
+    flex: 1;
+
+    padding: 12px;
+
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+    border-radius: 9px;
+
+    outline: none;
+
+    background: var(--background, #101820);
+    color: var(--text, #f1f5f7);
+
+    font-family: monospace;
+    font-size: 12px;
+}
+
+.invite-code-container input:focus {
+    border-color: var(--accent, #36c5d6);
+}
+
+.invite-code-container input::placeholder {
+    color: var(--text-secondary, #91a1ab);
+    opacity: 0.7;
+}
+
+/* ==============================
+   КНОПКА КОПИРОВАНИЯ
+============================== */
+
+.invite-copy-button {
+    flex-shrink: 0;
+
+    padding: 0 14px;
+
+    border: 1px solid var(--accent, #36c5d6);
+    border-radius: 9px;
+
+    background: transparent;
+    color: var(--accent, #36c5d6);
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+.invite-copy-button:hover {
+    background: var(--accent, #36c5d6);
+    color: #101820;
+}
+
+/* ==============================
+   СООБЩЕНИЯ
+============================== */
+
+.invite-manager-message {
+    min-height: 18px;
+    margin: -5px 0 0;
+
+    color: #42cf91;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.invite-manager-message.error {
+    color: #ff7070;
+}
+
+/* ==============================
+   ПРИМЕЧАНИЕ
+============================== */
+
+.invite-manager-note {
+    padding: 12px;
+
+    border-radius: 9px;
+
+    background: rgba(54, 197, 214, 0.08);
+    color: var(--text-secondary, #91a1ab);
+
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* ==============================
+   СПИСОК ПРИГЛАШЕНИЙ
+============================== */
+
+.invite-list-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    padding-top: 18px;
+
+    border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.invite-list-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.invite-list-heading h3 {
+    margin: 0;
+
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.invite-list-heading span {
+    color: var(--text-secondary, #91a1ab);
+    font-size: 12px;
+}
+
+.invite-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.invite-loading,
+.invite-empty,
+.invite-error {
+    margin: 0;
+    padding: 15px;
+
+    border-radius: 10px;
+
+    background: var(--background, #101820);
+    color: var(--text-secondary, #91a1ab);
+
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.invite-error {
+    color: #ff7070;
+}
+
+/* ==============================
+   КАРТОЧКА ПРИГЛАШЕНИЯ
+============================== */
+
+.invite-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+    padding: 13px;
+
+    border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+    border-radius: 11px;
+
+    background: var(--background, #101820);
+}
+
+.invite-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    min-width: 0;
+    flex: 1;
+}
+
+.invite-code-hint {
+    color: var(--text, #f1f5f7);
+
+    font-family: monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.invite-date,
+.invite-usage {
+    color: var(--text-secondary, #91a1ab);
+    font-size: 11px;
+}
+
+/* ==============================
+   СТАТУСЫ
+============================== */
+
+.invite-status {
+    display: inline-flex;
+    align-items: center;
+
+    width: fit-content;
+    padding: 4px 8px;
+
+    border-radius: 20px;
+
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.invite-status-active {
+    background: rgba(66, 207, 145, 0.12);
+    color: #42cf91;
+}
+
+.invite-status-used {
+    background: rgba(54, 197, 214, 0.12);
+    color: #36c5d6;
+}
+
+.invite-status-expired {
+    background: rgba(255, 180, 70, 0.12);
+    color: #ffb446;
+}
+
+.invite-status-revoked {
+    background: rgba(255, 112, 112, 0.12);
+    color: #ff7070;
+}
+
+/* ==============================
+   КНОПКА ОТЗЫВА
+============================== */
+
+.invite-revoke-button {
+    flex-shrink: 0;
+
+    padding: 8px 10px;
+
+    border: 1px solid rgba(255, 112, 112, 0.3);
+    border-radius: 8px;
+
+    background: rgba(255, 112, 112, 0.08);
+    color: #ff7070;
+
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.invite-revoke-button:hover {
+    background: rgba(255, 112, 112, 0.16);
+    border-color: rgba(255, 112, 112, 0.55);
+}
+
+.invite-revoke-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ==============================
+   АДАПТАЦИЯ
+============================== */
+
+@media (max-width: 480px) {
+    .invite-manager-overlay {
+        padding: 12px;
+    }
+
+    .invite-manager-modal {
+        max-height: 90vh;
+    }
+
+    .invite-manager-header {
+        padding: 18px;
+    }
+
+    .invite-manager-content {
+        padding: 18px;
+        gap: 15px;
+    }
+
+    .invite-manager-header h2 {
+        font-size: 17px;
+    }
+
+    .invite-code-container {
+        flex-direction: column;
+    }
+
+    .invite-code-container input {
+        width: 100%;
+        min-height: 42px;
+    }
+
+    .invite-copy-button {
+        min-height: 42px;
+    }
+
+    .invite-item {
+        align-items: flex-start;
+    }
+
+    .invite-revoke-button {
+        padding: 8px;
+    }
+}

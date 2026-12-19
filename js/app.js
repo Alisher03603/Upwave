@@ -2,6 +2,7 @@
 import { renderChatList } from "./components/chatList.js";
 import { initMenu } from "./components/menu.js";
 import { initNewChat } from "./components/newChat.js";
+import { initInviteManager } from "./components/inviteManager.js";
 
 import { openChat, renderMessages } from "./pages/chat.js";
 import { setProfileUser } from "./pages/profile.js";
@@ -249,6 +250,9 @@ function initMessages() {
 async function initApp() {
     initTheme();
     initMenu();
+
+    // Управление приглашениями (только для владельца)
+    initInviteManager(currentUser);
 
     try {
         userChats = await loadUserChats(currentUser.id);
