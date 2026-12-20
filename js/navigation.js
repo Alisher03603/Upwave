@@ -2,13 +2,35 @@
 export function initNavigation(chats, onSelect) {
     const searchInput = document.getElementById("searchInput");
 
+    if (!searchInput) return;
+
+    let searchTimeout = null;
+
     searchInput.addEventListener("input", () => {
-        const query = searchInput.value.toLowerCase().trim();
+        clearTimeout(searchTimeout);
 
-        const filteredChats = chats.filter(chat =>
-            chat.name.toLowerCase().includes(query)
-        );
+        searchTimeout = setTimeout(() => {
+            const query = searchInput.value
+                .toLowerCase()
+                .trim();
 
-        onSelect(null, filteredChats);
+            if (!query) {
+                onSelect(null, chats);
+                return;
+            }
+
+            const filteredChats = chats.filter(chat => {
+                const name = (chat.name || "").toLowerCase();
+                const username = (chat.username || "").toLowerCase();
+
+                return (
+                    name.includes(query) ||
+                    username.includes(query)
+                );
+            });
+
+            onSelect(null, filteredChats);
+
+        }, 100);
     });
 }

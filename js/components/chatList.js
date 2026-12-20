@@ -1,4 +1,3 @@
-
 export function renderChatList(chats, onSelect) {
     const chatList = document.getElementById("chatList");
 
@@ -13,7 +12,18 @@ export function renderChatList(chats, onSelect) {
         // Аватар
         const avatar = document.createElement("div");
         avatar.className = "avatar avatar-cyan";
-        avatar.textContent = chat.avatar;
+
+        if (chat.avatarUrl && chat.type !== "group") {
+            const image = document.createElement("img");
+
+            image.src = chat.avatarUrl;
+            image.alt = "";
+            image.className = "avatar-image";
+
+            avatar.append(image);
+        } else {
+            avatar.textContent = chat.avatar || "?";
+        }
 
         // Основная информация
         const content = document.createElement("div");
@@ -25,7 +35,7 @@ export function renderChatList(chats, onSelect) {
 
         const name = document.createElement("strong");
         name.className = "chat-item-name";
-        name.textContent = chat.name;
+        name.textContent = chat.name || "Пользователь";
 
         const time = document.createElement("span");
         time.className = "chat-item-time";

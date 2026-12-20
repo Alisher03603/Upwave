@@ -227,3 +227,24 @@
 .app:not(.chat-open) .messages-area {
     border: none;
 }
+/* КНОПКА ВОЗВРАТА К СПИСКУ ЧАТОВ */
+
+.back-button {
+    display: none;
+    flex-shrink: 0;
+}
+
+@media (max-width: 700px) {
+    .chat-header {
+        justify-content: flex-start;
+        gap: 10px;
+    }
+
+    .back-button {
+        display: flex;
+    }
+
+    .chat-header-info {
+        flex: 1;
+    }
+}

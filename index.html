@@ -45,9 +45,13 @@
                 </div>
 
                 <label class="auth-field">
-                    <span>Имя пользователя</span>
-                    <input type="text" id="loginUsername" placeholder="Имя пользователя" minlength="4" maxlength="20"
-                        autocomplete="username" required>
+                    <span>Юзернейм</span>
+
+                    <div class="auth-username-wrapper">
+                        <span aria-hidden="true">@</span>
+                        <input type="text" id="loginUsername" placeholder="Cactus" minlength="4" maxlength="20"
+                            autocomplete="username" required>
+                    </div>
                 </label>
 
                 <label class="auth-field">
@@ -91,18 +95,21 @@
                 </div>
 
                 <label class="auth-field">
-                    <span>Имя пользователя</span>
+                    <span>Придумайте юзернейм</span>
 
-                    <input type="text" id="registerUsername" placeholder="Имя пользователя" minlength="4" maxlength="20"
-                        autocomplete="username" required>
+                    <div class="auth-username-wrapper">
+                        <span aria-hidden="true">@</span>
+                        <input type="text" id="registerUsername" placeholder="Cactus" minlength="4" maxlength="20"
+                            autocomplete="username" required>
+                    </div>
 
-                    <small>4–20 символов: латиница, цифры и _</small>
+                    <small>4–20 символов: латиница, цифры и _. По юзернейму вас смогут найти в Upwave.</small>
                 </label>
 
                 <label class="auth-field">
-                    <span>Отображаемое имя</span>
+                    <span>Никнейм</span>
 
-                    <input type="text" id="registerDisplayName" placeholder="Как тебя называть?" maxlength="50"
+                    <input type="text" id="registerDisplayName" placeholder="Например, Cactus" maxlength="50"
                         autocomplete="name" required>
                 </label>
 
@@ -141,7 +148,7 @@
                     </p>
 
                     <p>
-                        Пожалуйста, запомните свой username и пароль, а также сохраните
+                        Пожалуйста, запомните свой юзернейм и пароль, а также сохраните
                         резервный код восстановления в надёжном месте.
                         При утрате этих данных вернуть доступ к аккаунту может быть невозможно.
                     </p>
@@ -260,6 +267,18 @@
 
             <header class="chat-header" id="chatHeader" hidden>
 
+                <!-- КНОПКА ВОЗВРАТА К СПИСКУ ЧАТОВ -->
+
+                <button class="icon-button back-button" id="backToChatsButton" type="button"
+                    aria-label="Вернуться к списку чатов" title="Назад">
+
+                    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 18l-6-6 6-6" />
+                    </svg>
+
+                </button>
+
                 <div class="chat-header-info">
 
                     <div class="avatar avatar-cyan" id="headerAvatar"></div>
@@ -338,7 +357,7 @@
 
                 <div>
                     <h2 id="newChatTitle">Новый чат</h2>
-                    <p>Найди пользователя по имени</p>
+                    <p>Найди пользователя по юзернейму</p>
                 </div>
 
                 <button class="icon-button" id="closeNewChatButton" type="button" aria-label="Закрыть окно">
@@ -351,7 +370,7 @@
 
                 <span>@</span>
 
-                <input type="search" id="userSearchInput" placeholder="Введите username..." autocomplete="off"
+                <input type="search" id="userSearchInput" placeholder="Введите юзернейм..." autocomplete="off"
                     maxlength="20">
 
             </div>
@@ -359,7 +378,7 @@
             <div class="new-chat-results" id="userSearchResults">
 
                 <div class="new-chat-placeholder">
-                    Введи username, чтобы найти пользователя.
+                    Введи юзернейм, чтобы найти пользователя.
                 </div>
 
             </div>

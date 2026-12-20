@@ -1,4 +1,3 @@
-
 /* ==============================
    ЭКРАН АВТОРИЗАЦИИ
 ============================== */
@@ -158,6 +157,50 @@
     line-height: 1.4;
 }
 
+/* ЮЗЕРНЕЙМ С ВИЗУАЛЬНЫМ @ */
+
+.auth-username-wrapper {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 46px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface);
+
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.auth-username-wrapper:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(54, 197, 214, 0.09);
+}
+
+.auth-username-wrapper > span {
+    flex-shrink: 0;
+    padding-left: 14px;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.auth-field .auth-username-wrapper input,
+.auth-field .auth-username-wrapper input:focus {
+    height: 44px;
+    padding: 0 12px 0 4px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+}
+
+.auth-username-wrapper input::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.7;
+}
+
 /* ПРЕДУПРЕЖДЕНИЕ */
 
 .auth-warning {
@@ -256,6 +299,58 @@
     color: var(--accent-hover);
 }
 
+/* ПОЛЕ ПАРОЛЯ С КНОПКОЙ ПОКАЗА */
+
+.auth-password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.auth-password-wrapper input {
+    width: 100%;
+    padding-right: 48px;
+}
+
+.auth-password-toggle {
+    position: absolute;
+    right: 10px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 32px;
+    height: 32px;
+
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    transition: color 0.18s ease, background 0.18s ease;
+}
+
+.auth-password-toggle:hover {
+    color: var(--accent);
+    background: var(--surface-hover);
+}
+
+.auth-password-toggle:active {
+    background: rgba(54, 197, 214, 0.12);
+}
+
+.auth-password-toggle:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.auth-password-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 /* АДАПТАЦИЯ */
 
 @media (max-width: 480px) {
@@ -290,40 +385,4 @@
     .auth-form {
         gap: 16px;
     }
-}
-
-/* ПОЛЕ ПАРОЛЯ С КНОПКОЙ ПОКАЗА */
-
-.auth-password-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.auth-password-wrapper input {
-    width: 100%;
-    padding-right: 48px;
-}
-
-.auth-password-toggle {
-    position: absolute;
-    right: 10px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 32px;
-    height: 32px;
-
-    border: none;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-}
-
-.auth-password-toggle:hover {
-    color: var(--accent);
-    background: var(--surface-hover);
 }

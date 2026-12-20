@@ -1,4 +1,3 @@
-
 import { supabase } from "./services/supabase.js";
 
 /* ==============================
@@ -35,6 +34,21 @@ async function getFunctionErrorMessage(error) {
     }
 
     return error?.message || "Ошибка соединения с сервером.";
+}
+
+function resetPasswordToggle(inputId) {
+    const input = document.getElementById(inputId);
+    const toggle = document.querySelector(
+        `[data-password-toggle="${inputId}"]`
+    );
+
+    if (input) input.type = "password";
+
+    if (toggle) {
+        toggle.setAttribute("aria-label", "Показать пароль");
+        toggle.setAttribute("aria-pressed", "false");
+        toggle.blur();
+    }
 }
 
 /* ==============================
@@ -84,6 +98,9 @@ function initPasswordToggles() {
             );
 
             button.setAttribute("aria-pressed", String(!isVisible));
+
+            // Убираем застрявший фокус с кнопки после нажатия.
+            button.blur();
         });
     });
 }
@@ -101,6 +118,7 @@ function initRegistration() {
         event.preventDefault();
         clearMessage(message);
 
+        // Значение отправляется без символа @ — так же, как и раньше.
         const username = document.getElementById("registerUsername").value.trim();
         const displayName = document.getElementById("registerDisplayName").value.trim();
         const password = document.getElementById("registerPassword").value;
@@ -127,7 +145,7 @@ function initRegistration() {
                 throw new Error(data?.error || "Не удалось создать аккаунт.");
             }
 
-            // Сохраняем код восстановления в отдельном блоке
+            // Сохраняем код восстановления в отдельном блоке.
             document.getElementById("recoveryBox")?.remove();
 
             if (data.recoveryCode) {
@@ -154,27 +172,17 @@ function initRegistration() {
                 authCard.insertBefore(recoveryBox, form);
             }
 
-            // Очищаем регистрацию
+            // Очищаем регистрацию и сбрасываем видимость пароля.
             form.reset();
+            resetPasswordToggle("registerPassword");
 
-            document.getElementById("registerPassword").type = "password";
-
-            const toggle = document.querySelector(
-                '[data-password-toggle="registerPassword"]'
-            );
-
-            if (toggle) {
-                toggle.setAttribute("aria-label", "Показать пароль");
-                toggle.setAttribute("aria-pressed", "false");
-            }
-
-            // Переключаемся на вход
+            // Переключаемся на вход.
             form.hidden = true;
 
             const loginForm = document.getElementById("loginForm");
             loginForm.hidden = false;
 
-            // Подставляем username в поле входа
+            // Подставляем юзернейм в поле входа.
             document.getElementById("loginUsername").value = username;
 
             showMessage(

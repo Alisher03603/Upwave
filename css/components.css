@@ -403,3 +403,10 @@ select {
         height: 36px;
     }
 }
+.profile-clickable {
+    cursor: pointer;
+}
+
+.profile-clickable:hover {
+    opacity: 0.75;
+}

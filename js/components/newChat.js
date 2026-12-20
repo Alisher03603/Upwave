@@ -25,18 +25,26 @@ export function initNewChat(currentUser, onChatCreated) {
     let searchTimeout = null;
     let searchRequest = 0;
     let isCreating = false;
+    let lastQuery = "";
+    let lastResults = [];
+
+    /* ==============================
+       ОТКРЫТИЕ И ЗАКРЫТИЕ
+    ============================== */
 
     function openWindow() {
         overlay.hidden = false;
+
         searchInput.value = "";
         message.textContent = "";
         message.className = "new-chat-message";
 
-        results.innerHTML = `
-            <div class="new-chat-placeholder">
-                Введи username, чтобы найти пользователя.
-            </div>
-        `;
+        lastQuery = "";
+        lastResults = [];
+
+        showPlaceholder(
+            "Введи username, чтобы найти пользователя."
+        );
 
         searchInput.focus();
     }
@@ -44,9 +52,16 @@ export function initNewChat(currentUser, onChatCreated) {
     function closeWindow() {
         overlay.hidden = true;
         searchInput.value = "";
+
         clearTimeout(searchTimeout);
+
         searchRequest++;
+        lastQuery = "";
     }
+
+    /* ==============================
+       СООБЩЕНИЯ
+    ============================== */
 
     function showMessage(text, type = "") {
         message.textContent = text;
@@ -63,6 +78,10 @@ export function initNewChat(currentUser, onChatCreated) {
         results.append(placeholder);
     }
 
+    /* ==============================
+       ОТОБРАЖЕНИЕ ПОЛЬЗОВАТЕЛЕЙ
+    ============================== */
+
     function renderUsers(users) {
         results.innerHTML = "";
 
@@ -71,24 +90,30 @@ export function initNewChat(currentUser, onChatCreated) {
             return;
         }
 
+        const fragment = document.createDocumentFragment();
+
         users.forEach(user => {
             const button = document.createElement("button");
+
             button.type = "button";
             button.className = "user-result";
+            button.dataset.userId = user.id;
 
             const avatar = document.createElement("div");
             avatar.className = "user-result-avatar";
 
             if (user.avatar_url) {
                 const image = document.createElement("img");
+
                 image.src = user.avatar_url;
                 image.alt = "";
+
                 avatar.append(image);
             } else {
                 avatar.textContent =
                     (user.display_name || user.username || "?")
-                    .charAt(0)
-                    .toUpperCase();
+                        .charAt(0)
+                        .toUpperCase();
             }
 
             const info = document.createElement("div");
@@ -96,7 +121,8 @@ export function initNewChat(currentUser, onChatCreated) {
 
             const name = document.createElement("span");
             name.className = "user-result-name";
-            name.textContent = user.display_name || user.username;
+            name.textContent =
+                user.display_name || user.username;
 
             const username = document.createElement("span");
             username.className = "user-result-username";
@@ -110,21 +136,28 @@ export function initNewChat(currentUser, onChatCreated) {
 
             button.append(avatar, info, arrow);
 
-            button.addEventListener("click", () => {
-                selectUser(user, button);
-            });
-
-            results.append(button);
+            fragment.append(button);
         });
+
+        results.append(fragment);
+
+        lastResults = users;
     }
 
-    async function selectUser(user, button) {
+    /* ==============================
+       ВЫБОР ПОЛЬЗОВАТЕЛЯ
+    ============================== */
+
+    async function selectUser(user) {
         if (isCreating) return;
 
         isCreating = true;
 
         const buttons = results.querySelectorAll("button");
-        buttons.forEach(item => item.disabled = true);
+
+        buttons.forEach(button => {
+            button.disabled = true;
+        });
 
         showMessage("Открываем чат...");
 
@@ -146,40 +179,94 @@ export function initNewChat(currentUser, onChatCreated) {
                 "error"
             );
 
-            buttons.forEach(item => item.disabled = false);
-            button.disabled = false;
+            buttons.forEach(button => {
+                button.disabled = false;
+            });
 
         } finally {
             isCreating = false;
         }
     }
 
+    // Один обработчик вместо отдельного для каждой кнопки.
+    results.addEventListener("click", event => {
+        const button = event.target.closest(".user-result");
+
+        if (!button || !results.contains(button)) return;
+
+        const user = lastResults.find(
+            item => String(item.id) === button.dataset.userId
+        );
+
+        if (user) {
+            selectUser(user);
+        }
+    });
+
+    /* ==============================
+       ПОИСК
+    ============================== */
+
     async function performSearch(query) {
         const requestId = ++searchRequest;
 
+        if (overlay.hidden) return;
+
         if (query.length < 2) {
+            lastQuery = "";
+            lastResults = [];
+
             showPlaceholder("Введи минимум 2 символа.");
             return;
         }
 
+        // Не повторяем уже выполненный поиск.
+        if (query === lastQuery) {
+            renderUsers(lastResults);
+            return;
+        }
+
+        lastQuery = query;
+
         showPlaceholder("Ищем пользователей...");
 
         try {
-            const users = await searchUsers(query, currentUser.id);
+            const users = await searchUsers(
+                query,
+                currentUser.id
+            );
 
-            if (requestId !== searchRequest) return;
+            if (
+                requestId !== searchRequest ||
+                overlay.hidden
+            ) {
+                return;
+            }
 
             renderUsers(users);
 
         } catch (error) {
-            if (requestId !== searchRequest) return;
+            if (
+                requestId !== searchRequest ||
+                overlay.hidden
+            ) {
+                return;
+            }
 
             console.error(error);
-            showPlaceholder("Не удалось выполнить поиск.");
+
+            showPlaceholder(
+                "Не удалось выполнить поиск."
+            );
         }
     }
 
+    /* ==============================
+       СОБЫТИЯ
+    ============================== */
+
     openButton.addEventListener("click", openWindow);
+
     closeButton.addEventListener("click", closeWindow);
 
     overlay.addEventListener("click", event => {
@@ -202,8 +289,12 @@ export function initNewChat(currentUser, onChatCreated) {
             .replace(/^@/, "")
             .toLowerCase();
 
+        if (query !== lastQuery) {
+            searchRequest++;
+        }
+
         searchTimeout = setTimeout(() => {
             performSearch(query);
-        }, 300);
+        }, 180);
     });
 }

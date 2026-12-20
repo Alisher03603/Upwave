@@ -23,22 +23,38 @@ let activeChat = null;
 let currentUser = null;
 let userChats = [];
 let appInitialized = false;
-let isSending = false;
 let chatLoadRequest = 0;
+
+let mobileHistoryActive = false;
+let ignoreNextPopState = false;
+
+const MESSAGE_CACHE_TIME = 15000;
 
 /* ==============================
    ПОКАЗ ПРИЛОЖЕНИЯ
 ============================== */
 
 async function showMessenger(authUser) {
-    const { data: profile, error } = await supabase
-        .from("profiles")
-        .select("id, username, display_name, bio, avatar_url, created_at, role")
-        .eq("id", authUser.id)
-        .single();
+    // Загружаем профиль и чаты одновременно.
+    const [profileResult, chatsResult] = await Promise.allSettled([
+        supabase
+            .from("profiles")
+            .select("id, username, display_name, bio, avatar_url, created_at, role")
+            .eq("id", authUser.id)
+            .single(),
 
-    if (error) {
-        console.error("Ошибка загрузки профиля:", error);
+        loadUserChats(authUser.id)
+    ]);
+
+    const profileResponse = profileResult.status === "fulfilled"
+        ? profileResult.value
+        : null;
+
+    if (!profileResponse || profileResponse.error || !profileResponse.data) {
+        console.error(
+            "Ошибка загрузки профиля:",
+            profileResponse?.error || profileResult.reason
+        );
 
         document.getElementById("authScreen").hidden = false;
         document.getElementById("app").hidden = true;
@@ -46,6 +62,8 @@ async function showMessenger(authUser) {
 
         return;
     }
+
+    const profile = profileResponse.data;
 
     currentUser = {
         id: profile.id,
@@ -62,12 +80,82 @@ async function showMessenger(authUser) {
     document.getElementById("authScreen").hidden = true;
     document.getElementById("app").hidden = false;
 
-    if (!appInitialized) {
-        await initApp();
-        appInitialized = true;
+    // Если загрузка чатов не удалась,
+    // приложение всё равно открывается.
+    if (chatsResult.status === "fulfilled") {
+        userChats = chatsResult.value;
+    } else {
+        console.error("Ошибка загрузки чатов:", chatsResult.reason);
+        userChats = [];
     }
 
+    // Показываем интерфейс без дополнительного ожидания.
     document.body.classList.add("app-ready");
+
+    if (!appInitialized) {
+        appInitialized = true;
+        initApp();
+    }
+}
+
+/* ==============================
+   МОБИЛЬНАЯ НАВИГАЦИЯ
+============================== */
+
+function isMobileView() {
+    return window.matchMedia("(max-width: 700px)").matches;
+}
+
+function initMobileNavigation() {
+    const backButton = document.getElementById("backToChatsButton");
+
+    if (!backButton || mobileHistoryActive) return;
+
+    mobileHistoryActive = true;
+
+    backButton.addEventListener("click", () => {
+        closeChat(true);
+    });
+
+    window.addEventListener("popstate", () => {
+        if (ignoreNextPopState) {
+            ignoreNextPopState = false;
+            return;
+        }
+
+        if (activeChat) {
+            closeChat(false);
+        }
+    });
+}
+
+function closeChat(updateHistory = true) {
+    if (!activeChat) return;
+
+    activeChat = null;
+    chatLoadRequest++;
+
+    document.querySelector(".app").classList.remove("chat-open");
+
+    document.querySelectorAll(".chat-item").forEach(item => {
+        item.classList.remove("active");
+    });
+
+    document.getElementById("chatHeader").hidden = true;
+    document.getElementById("messagesList").hidden = true;
+    document.getElementById("messageFooter").hidden = true;
+    document.getElementById("welcomeScreen").hidden = false;
+
+    document.getElementById("messageInput").value = "";
+    document.getElementById("messageInput").disabled = true;
+    document.querySelector(".send-button").disabled = true;
+
+    if (updateHistory && isMobileView()) {
+        if (mobileHistoryActive) {
+            ignoreNextPopState = true;
+            history.back();
+        }
+    }
 }
 
 /* ==============================
@@ -76,6 +164,8 @@ async function showMessenger(authUser) {
 
 async function selectChat(chat) {
     if (!chat) return;
+
+    const wasChatOpen = Boolean(activeChat);
 
     activeChat = chat;
 
@@ -88,12 +178,37 @@ async function selectChat(chat) {
         );
     });
 
-    chat.messages = [];
+    const messagesArea = document.getElementById("messagesArea");
+    const input = document.getElementById("messageInput");
+    const sendButton = document.querySelector(".send-button");
+
+    const hasCache = Array.isArray(chat.messages)
+        && chat.messagesLoadedAt;
+
+    const cacheIsFresh = hasCache
+        && Date.now() - chat.messagesLoadedAt < MESSAGE_CACHE_TIME;
 
     openChat(chat);
 
-    document.getElementById("messageInput").disabled = true;
-    document.querySelector(".send-button").disabled = true;
+    document.querySelector(".app").classList.add("chat-open");
+
+    if (isMobileView() && !wasChatOpen) {
+        history.pushState({ upwaveChat: true }, "");
+    }
+
+    // Свежая история уже находится в памяти.
+    if (cacheIsFresh) {
+        input.disabled = false;
+        sendButton.disabled = false;
+
+        messagesArea.scrollTop = messagesArea.scrollHeight;
+        return;
+    }
+
+    // При устаревшем кэше сразу показываем старую историю,
+    // а затем обновляем её с сервера.
+    input.disabled = !hasCache;
+    sendButton.disabled = !hasCache;
 
     try {
         const messages = await loadChatMessages(
@@ -109,6 +224,7 @@ async function selectChat(chat) {
         }
 
         chat.messages = messages;
+        chat.messagesLoadedAt = Date.now();
 
         if (messages.length > 0) {
             const lastMessage = messages[messages.length - 1];
@@ -119,15 +235,17 @@ async function selectChat(chat) {
 
         renderMessages(chat);
 
-        const messagesArea = document.getElementById("messagesArea");
         messagesArea.scrollTop = messagesArea.scrollHeight;
 
     } catch (error) {
         console.error(error);
 
         if (requestId === chatLoadRequest) {
-            const messagesList = document.getElementById("messagesList");
-            messagesList.textContent = "Не удалось загрузить сообщения.";
+            if (!hasCache) {
+                const messagesList = document.getElementById("messagesList");
+                messagesList.textContent =
+                    "Не удалось загрузить сообщения.";
+            }
         }
 
     } finally {
@@ -135,12 +253,10 @@ async function selectChat(chat) {
             requestId === chatLoadRequest &&
             activeChat?.id === chat.id
         ) {
-            document.getElementById("messageInput").disabled = false;
-            document.querySelector(".send-button").disabled = false;
+            input.disabled = false;
+            sendButton.disabled = false;
         }
     }
-
-    document.querySelector(".app").classList.add("chat-open");
 }
 
 /* ==============================
@@ -181,32 +297,80 @@ async function handleChatCreated({ id }) {
 function initMessages() {
     const form = document.getElementById("messageForm");
     const input = document.getElementById("messageInput");
-    const sendButton = document.querySelector(".send-button");
 
     form.addEventListener("submit", async event => {
         event.preventDefault();
 
         const text = input.value.trim();
 
-        if (!text || !activeChat || isSending) return;
+        if (!text || !activeChat) return;
 
         const selectedChat = activeChat;
 
-        isSending = true;
-        input.disabled = true;
-        sendButton.disabled = true;
+        // Создаём временное сообщение для мгновенного отображения.
+        const temporaryId =
+            `local-${Date.now()}-${Math.random()}`;
+
+        const now = new Date();
+
+        const temporaryMessage = {
+            id: temporaryId,
+            author: currentUser.displayName
+                || currentUser.username
+                || "Пользователь",
+            text,
+            time: now.toLocaleTimeString("ru-RU", {
+                hour: "2-digit",
+                minute: "2-digit"
+            }),
+            own: true,
+            senderId: currentUser.id,
+            createdAt: now.toISOString(),
+            pending: true
+        };
+
+        if (!Array.isArray(selectedChat.messages)) {
+            selectedChat.messages = [];
+        }
+
+        selectedChat.messages.push(temporaryMessage);
+        selectedChat.messagesLoadedAt = Date.now();
+
+        selectedChat.lastMessage = text;
+        selectedChat.time = temporaryMessage.time;
+
+        // Очищаем поле и показываем сообщение сразу.
+        input.value = "";
+
+        if (activeChat?.id === selectedChat.id) {
+            renderMessages(selectedChat);
+
+            const messagesArea = document.getElementById("messagesArea");
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        }
+
+        updateChatList();
 
         try {
-            const newMessage = await sendChatMessage(
+            const savedMessage = await sendChatMessage(
                 selectedChat.id,
                 currentUser.id,
                 text
             );
 
-            selectedChat.messages.push(newMessage);
+            // Заменяем временное сообщение подтверждённым.
+            const messageIndex = selectedChat.messages.findIndex(
+                message => message.id === temporaryId
+            );
 
-            selectedChat.lastMessage = text;
-            selectedChat.time = newMessage.time;
+            if (messageIndex !== -1) {
+                selectedChat.messages[messageIndex] = savedMessage;
+            }
+
+            selectedChat.messagesLoadedAt = Date.now();
+
+            selectedChat.lastMessage = savedMessage.text;
+            selectedChat.time = savedMessage.time;
 
             if (activeChat?.id === selectedChat.id) {
                 renderMessages(selectedChat);
@@ -217,22 +381,42 @@ function initMessages() {
 
             updateChatList();
 
-            input.value = "";
-
         } catch (error) {
-            console.error(error);
-            alert(error.message || "Не удалось отправить сообщение.");
+            console.error("Ошибка отправки сообщения:", error);
 
-        } finally {
-            isSending = false;
+            // Удаляем неподтверждённое сообщение.
+            selectedChat.messages = selectedChat.messages.filter(
+                message => message.id !== temporaryId
+            );
 
-            if (activeChat) {
-                input.disabled = false;
-                sendButton.disabled = false;
+            selectedChat.messagesLoadedAt = Date.now();
+
+            const lastMessage = selectedChat.messages[
+                selectedChat.messages.length - 1
+            ];
+
+            selectedChat.lastMessage = lastMessage?.text || "";
+            selectedChat.time = lastMessage?.time || "";
+
+            if (activeChat?.id === selectedChat.id) {
+                renderMessages(selectedChat);
+
+                // Возвращаем текст, если поле ещё пустое.
+                if (!input.value.trim()) {
+                    input.value = text;
+                }
             }
+
+            updateChatList();
+
+            alert(
+                error.message || "Не удалось отправить сообщение."
+            );
         }
 
-        input.focus();
+        if (activeChat?.id === selectedChat.id) {
+            input.focus();
+        }
     });
 
     input.addEventListener("keydown", event => {
@@ -247,27 +431,16 @@ function initMessages() {
    ЗАПУСК МЕССЕНДЖЕРА
 ============================== */
 
-async function initApp() {
+function initApp() {
     initTheme();
 
-    // Меню доступно только владельцу
     initMenu(currentUser);
-
-    // Управление приглашениями (только для владельца)
     initInviteManager(currentUser);
 
-    try {
-        userChats = await loadUserChats(currentUser.id);
-        updateChatList();
+    initMobileNavigation();
 
-    } catch (error) {
-        console.error(error);
-
-        const chatList = document.getElementById("chatList");
-        chatList.textContent = "Не удалось загрузить чаты.";
-
-        document.getElementById("chatCount").textContent = "0";
-    }
+    // Список чатов уже загружен параллельно с профилем.
+    updateChatList();
 
     initNavigation(userChats, (chat, filteredChats) => {
         if (chat) {
