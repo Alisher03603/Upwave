@@ -46,6 +46,10 @@ let ignoreNextPopState = false;
 let connectionScreen = null;
 let sessionCheckPromise = null;
 
+// Состояние административного доступа к Upwave.
+// Действует только в текущей вкладке до её перезагрузки.
+let maintenanceAdminUnlocked = false;
+
 // Состояние главного поиска.
 let displayedChats = [];
 let displayedSearchMessages = [];
@@ -298,12 +302,19 @@ function hideConnectionScreen() {
 ============================== */
 
 async function checkMaintenanceAccess(authUser = null) {
+
+    // Администратор уже прошёл проверку кода
+    // в текущей вкладке — повторно не блокируем его.
+    if (maintenanceAdminUnlocked) {
+        hideMaintenanceScreen();
+        return false;
+    }
+
     const status = await getMaintenanceStatus(
         authUser?.id || null
     );
 
     if (status.active) {
-        // Скрываем остальные экраны.
         const authScreen = document.getElementById("authScreen");
         const app = document.getElementById("app");
 
@@ -315,10 +326,17 @@ async function checkMaintenanceAccess(authUser = null) {
 
         hideConnectionScreen();
 
-        // Показываем экран обслуживания.
         showMaintenanceScreen(
             status.endsAt,
+
+            // Автоматическое завершение обслуживания.
             () => {
+                checkSession();
+            },
+
+            // Успешная проверка административного кода.
+            () => {
+                maintenanceAdminUnlocked = true;
                 checkSession();
             }
         );
@@ -346,7 +364,6 @@ async function showMessenger(authUser) {
         return;
     }
 
-    // Проверяем обслуживание до загрузки профиля и чатов.
     try {
         const maintenanceActive = await checkMaintenanceAccess(
             authUser
@@ -438,7 +455,6 @@ async function showMessenger(authUser) {
         userChats = [];
     }
 
-    // При загрузке нового пользователя сбрасываем старое состояние поиска.
     displayedChats = userChats;
     displayedSearchMessages = [];
 
@@ -520,7 +536,6 @@ function closeChat(updateHistory = true) {
     document.getElementById("messageInput").disabled = true;
     document.querySelector(".send-button").disabled = true;
 
-    // Восстанавливаем список с сохранёнными результатами поиска.
     updateChatList();
 
     if (updateHistory && isMobileView()) {
@@ -631,7 +646,6 @@ async function selectChat(chat, targetMessageId = null) {
             scrollMessagesToBottom();
         }
 
-        // Важно: updateChatList теперь сохраняет активный поиск.
         updateChatList();
 
     } catch (error) {
@@ -731,7 +745,6 @@ function updateChatList(
     filteredChats = displayedChats,
     searchMessages = displayedSearchMessages
 ) {
-    // Запоминаем актуальное состояние списка.
     displayedChats = Array.isArray(filteredChats)
         ? filteredChats
         : userChats;
@@ -754,7 +767,6 @@ function updateChatList(
         chatCount.textContent = displayedChats.length;
     }
 
-    // Восстанавливаем выделение открытого чата после перерисовки.
     if (activeChat) {
         const activeItem = document.querySelector(
             `.chat-item[data-id="${CSS.escape(String(activeChat.id))}"]`
@@ -848,7 +860,6 @@ function initMessages() {
             });
         }
 
-        // Список обновляется, но поисковые результаты сохраняются.
         updateChatList();
 
         try {
@@ -950,7 +961,6 @@ function initApp() {
             return;
         }
 
-        // Сохраняем результаты каждого нового поиска.
         updateChatList(
             filteredChats || userChats,
             searchMessages || []
@@ -1026,7 +1036,6 @@ async function checkSession() {
             }
 
             if (!data.session) {
-                // Обслуживание проверяется и для посетителей без аккаунта.
                 try {
                     const maintenanceActive = await checkMaintenanceAccess();
 

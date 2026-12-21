@@ -1,3 +1,4 @@
+
 import { supabase } from "./supabase.js";
 
 /* ==============================
@@ -22,7 +23,6 @@ export async function getMaintenanceStatus(userId = null) {
         };
     }
 
-    // Владелец Upwave всегда получает доступ.
     if (
         userId
         && data.owner_user_id
@@ -57,4 +57,53 @@ export async function getMaintenanceStatus(userId = null) {
         active: true,
         endsAt: data.ends_at
     };
+}
+
+/* ==============================
+   ПРОВЕРКА КОДА АДМИНИСТРАТОРА
+============================== */
+
+export async function unlockMaintenanceAdmin(code) {
+    const normalizedCode = String(code || "").trim();
+
+    if (!/^\d{4}$/.test(normalizedCode)) {
+        throw new Error("Введите четырёхзначный код.");
+    }
+
+    const { data, error } = await supabase.functions.invoke(
+        "bright-api",
+        {
+            body: {
+                action: "maintenance-admin-login",
+                code: normalizedCode
+            }
+        }
+    );
+
+    if (error) {
+        let serverMessage = "";
+
+        try {
+            const response = error.context;
+
+            if (response && typeof response.clone === "function") {
+                const body = await response.clone().json();
+                serverMessage = body?.error || "";
+            }
+        } catch {
+            // Используем стандартное сообщение ниже.
+        }
+
+        throw new Error(
+            serverMessage || "Не удалось проверить код. Попробуйте ещё раз."
+        );
+    }
+
+    if (!data?.success) {
+        throw new Error(
+            data?.error || "Не удалось подтвердить доступ."
+        );
+    }
+
+    return data;
 }
