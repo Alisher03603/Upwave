@@ -89,6 +89,54 @@ export default {
                             adminClientAvailable: Boolean(admin)
                         });
 
+                    // ВХОД ЧЕРЕЗ КОД АДМИНИСТРАТОРА
+
+                    case "maintenance-admin-login": {
+                        const code = body.code;
+
+                        if (
+                            typeof code !== "string" ||
+                            !/^[0-9]{4}$/.test(code)
+                        ) {
+                            return response({
+                                success: false,
+                                error: "Введите четырёхзначный код."
+                            }, 400);
+                        }
+
+                        const { data: isValid, error } =
+                            await admin.rpc(
+                                "verify_maintenance_admin_code",
+                                {
+                                    p_code: code
+                                }
+                            );
+
+                        if (error) {
+                            console.error(
+                                "MAINTENANCE ADMIN LOGIN:",
+                                error
+                            );
+
+                            return response({
+                                success: false,
+                                error: "Не удалось проверить код."
+                            }, 500);
+                        }
+
+                        if (isValid !== true) {
+                            return response({
+                                success: false,
+                                error: "Неверный код или временная блокировка."
+                            }, 401);
+                        }
+
+                        return response({
+                            success: true,
+                            message: "Код принят."
+                        });
+                    }
+
                     // СОЗДАНИЕ ПРИГЛАШЕНИЯ
 
                     case "create-invite": {
