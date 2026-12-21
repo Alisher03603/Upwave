@@ -1,6 +1,7 @@
 
 import {
     searchUsers,
+    getRecommendedUsers,
     createDirectChat
 } from "../services/chatService.js";
 
@@ -17,7 +18,13 @@ export function initNewChat(currentUser, onChatCreated) {
     const results = document.getElementById("userSearchResults");
     const message = document.getElementById("newChatMessage");
 
-    if (!overlay || !openButton || !closeButton || !searchInput || !results) {
+    if (
+        !overlay ||
+        !openButton ||
+        !closeButton ||
+        !searchInput ||
+        !results
+    ) {
         console.error("Элементы окна нового чата не найдены.");
         return;
     }
@@ -25,8 +32,11 @@ export function initNewChat(currentUser, onChatCreated) {
     let searchTimeout = null;
     let searchRequest = 0;
     let isCreating = false;
-    let lastQuery = "";
+
+    let lastQuery = null;
     let lastResults = [];
+
+    let recommendedUsers = null;
 
     /* ==============================
        ОТКРЫТИЕ И ЗАКРЫТИЕ
@@ -36,15 +46,14 @@ export function initNewChat(currentUser, onChatCreated) {
         overlay.hidden = false;
 
         searchInput.value = "";
-        message.textContent = "";
-        message.className = "new-chat-message";
 
-        lastQuery = "";
+        showMessage("");
+
+        lastQuery = null;
         lastResults = [];
+        recommendedUsers = null;
 
-        showPlaceholder(
-            "Введи username, чтобы найти пользователя."
-        );
+        performSearch("");
 
         searchInput.focus();
     }
@@ -56,7 +65,10 @@ export function initNewChat(currentUser, onChatCreated) {
         clearTimeout(searchTimeout);
 
         searchRequest++;
-        lastQuery = "";
+
+        lastQuery = null;
+        lastResults = [];
+        recommendedUsers = null;
     }
 
     /* ==============================
@@ -64,6 +76,8 @@ export function initNewChat(currentUser, onChatCreated) {
     ============================== */
 
     function showMessage(text, type = "") {
+        if (!message) return;
+
         message.textContent = text;
         message.className = `new-chat-message ${type}`;
     }
@@ -72,6 +86,7 @@ export function initNewChat(currentUser, onChatCreated) {
         results.innerHTML = "";
 
         const placeholder = document.createElement("div");
+
         placeholder.className = "new-chat-placeholder";
         placeholder.textContent = text;
 
@@ -79,14 +94,42 @@ export function initNewChat(currentUser, onChatCreated) {
     }
 
     /* ==============================
+       ЗАГОЛОВОК СПИСКА
+    ============================== */
+
+    function renderHeading(text) {
+        const heading = document.createElement("div");
+
+        heading.className = "new-chat-results-heading";
+        heading.textContent = text;
+
+        results.append(heading);
+    }
+
+    /* ==============================
        ОТОБРАЖЕНИЕ ПОЛЬЗОВАТЕЛЕЙ
     ============================== */
 
-    function renderUsers(users) {
+    function renderUsers(users, isRecommended = false) {
         results.innerHTML = "";
 
-        if (users.length === 0) {
-            showPlaceholder("Пользователи не найдены.");
+        if (isRecommended) {
+            renderHeading("Рекомендуемые пользователи");
+        } else {
+            renderHeading("Результаты поиска");
+        }
+
+        if (!users.length) {
+            const placeholder = document.createElement("div");
+
+            placeholder.className = "new-chat-placeholder";
+            placeholder.textContent = isRecommended
+                ? "Пока здесь нет других пользователей."
+                : "Пользователи не найдены.";
+
+            results.append(placeholder);
+
+            lastResults = [];
             return;
         }
 
@@ -107,6 +150,16 @@ export function initNewChat(currentUser, onChatCreated) {
 
                 image.src = user.avatar_url;
                 image.alt = "";
+                image.loading = "lazy";
+
+                image.onerror = () => {
+                    image.remove();
+
+                    avatar.textContent =
+                        (user.display_name || user.username || "?")
+                            .charAt(0)
+                            .toUpperCase();
+                };
 
                 avatar.append(image);
             } else {
@@ -142,6 +195,52 @@ export function initNewChat(currentUser, onChatCreated) {
         results.append(fragment);
 
         lastResults = users;
+    }
+
+    /* ==============================
+       ЗАГРУЗКА РЕКОМЕНДАЦИЙ
+    ============================== */
+
+    async function loadRecommendations(requestId) {
+        if (recommendedUsers !== null) {
+            if (requestId !== searchRequest || overlay.hidden) {
+                return;
+            }
+
+            renderUsers(recommendedUsers, true);
+            return;
+        }
+
+        showPlaceholder("Загружаем пользователей...");
+
+        try {
+            const users = await getRecommendedUsers(currentUser.id);
+
+            if (
+                requestId !== searchRequest ||
+                overlay.hidden
+            ) {
+                return;
+            }
+
+            recommendedUsers = users;
+
+            renderUsers(recommendedUsers, true);
+
+        } catch (error) {
+            if (
+                requestId !== searchRequest ||
+                overlay.hidden
+            ) {
+                return;
+            }
+
+            console.error(error);
+
+            showPlaceholder(
+                "Не удалось загрузить пользователей."
+            );
+        }
     }
 
     /* ==============================
@@ -188,7 +287,6 @@ export function initNewChat(currentUser, onChatCreated) {
         }
     }
 
-    // Один обработчик вместо отдельного для каждой кнопки.
     results.addEventListener("click", event => {
         const button = event.target.closest(".user-result");
 
@@ -212,17 +310,18 @@ export function initNewChat(currentUser, onChatCreated) {
 
         if (overlay.hidden) return;
 
+        // Пустое поле или один символ:
+        // показываем рекомендации.
         if (query.length < 2) {
-            lastQuery = "";
-            lastResults = [];
+            lastQuery = query;
 
-            showPlaceholder("Введи минимум 2 символа.");
+            await loadRecommendations(requestId);
             return;
         }
 
         // Не повторяем уже выполненный поиск.
         if (query === lastQuery) {
-            renderUsers(lastResults);
+            renderUsers(lastResults, false);
             return;
         }
 
@@ -243,7 +342,7 @@ export function initNewChat(currentUser, onChatCreated) {
                 return;
             }
 
-            renderUsers(users);
+            renderUsers(users, false);
 
         } catch (error) {
             if (
@@ -286,12 +385,12 @@ export function initNewChat(currentUser, onChatCreated) {
 
         const query = searchInput.value
             .trim()
-            .replace(/^@/, "")
+            .replace(/^@+/, "")
+            .trim()
             .toLowerCase();
 
-        if (query !== lastQuery) {
-            searchRequest++;
-        }
+        // Сразу отменяем предыдущий запрос.
+        searchRequest++;
 
         searchTimeout = setTimeout(() => {
             performSearch(query);

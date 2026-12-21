@@ -22,7 +22,6 @@ function getNicknameInitial(nickname) {
 
     if (!value) return "?";
 
-    // Корректно обрабатываем эмодзи и составные символы.
     if (typeof Intl.Segmenter === "function") {
         const segmenter = new Intl.Segmenter("ru", {
             granularity: "grapheme"
@@ -40,7 +39,7 @@ function getNicknameInitial(nickname) {
 }
 
 /* ==============================
-   ПОДГОТОВКА ПРОФИЛЯ УЧАСТНИКА
+   ПОДГОТОВКА ПРОФИЛЯ
 ============================== */
 
 function normalizeProfile(profile) {
@@ -57,6 +56,27 @@ function normalizeProfile(profile) {
         username: profile.username || "",
         display_name: nickname,
         avatar_url: profile.avatar_url || ""
+    };
+}
+
+/* ==============================
+   ФОРМАТИРОВАНИЕ ПОЛЬЗОВАТЕЛЯ
+============================== */
+
+function formatUser(profile) {
+    const normalized = normalizeProfile(profile);
+
+    if (!normalized) return null;
+
+    return {
+        ...profile,
+        ...normalized,
+
+        nickname: normalized.display_name,
+        avatar: getNicknameInitial(
+            normalized.display_name || normalized.username
+        ),
+        avatarUrl: normalized.avatar_url || null
     };
 }
 
@@ -101,12 +121,10 @@ export async function loadUserChats(userId) {
     }
 
     return (data || []).map(chat => {
-        // Получаем профили участников.
         const members = (chat.chat_members || [])
             .map(member => normalizeProfile(member.profiles))
             .filter(Boolean);
 
-        // Определяем остальных участников по user_id связи.
         const otherMembers = (chat.chat_members || [])
             .filter(member => String(member.user_id) !== String(userId))
             .map(member => normalizeProfile(member.profiles))
@@ -115,13 +133,10 @@ export async function loadUserChats(userId) {
         const isGroup = chat.type === "group";
         const otherUser = otherMembers[0] || null;
 
-        // Никнейм берётся исключительно из display_name.
         const nickname = isGroup
             ? ""
             : normalizeNickname(otherUser?.display_name);
 
-        // Название личного чата.
-        // Username используется только как запасное отображаемое имя.
         const name = isGroup
             ? (chat.name || "Групповой чат")
             : (
@@ -130,15 +145,13 @@ export async function loadUserChats(userId) {
                 || "Пользователь"
             );
 
-        // Фотография имеет приоритет над буквенной аватаркой.
         const avatarUrl = isGroup
             ? null
             : (otherUser?.avatar_url || null);
 
-        // Если фотографии нет, используем первую букву никнейма.
         const avatar = isGroup
             ? "👥"
-            : getNicknameInitial(nickname);
+            : getNicknameInitial(nickname || otherUser?.username);
 
         return {
             id: chat.id,
@@ -174,12 +187,48 @@ export async function loadUserChats(userId) {
 }
 
 /* ==============================
+   РЕКОМЕНДУЕМЫЕ ПОЛЬЗОВАТЕЛИ
+============================== */
+
+export async function getRecommendedUsers(currentUserId) {
+    if (!currentUserId) {
+        throw new Error("Не найден ID пользователя.");
+    }
+
+    const { data, error } = await supabase
+        .from("profiles")
+        .select("id, username, display_name, avatar_url")
+        .neq("id", currentUserId)
+        .order("username", { ascending: true });
+
+    if (error) {
+        console.error(
+            "Ошибка загрузки рекомендаций:",
+            error
+        );
+
+        throw new Error(
+            "Не удалось загрузить рекомендуемых пользователей."
+        );
+    }
+
+    return (data || [])
+        .map(formatUser)
+        .filter(Boolean);
+}
+
+/* ==============================
    ПОИСК ПОЛЬЗОВАТЕЛЕЙ
 ============================== */
 
 export async function searchUsers(query, currentUserId) {
-    const username = query.trim()
-        .replace(/^@/, "")
+    if (typeof query !== "string" || !currentUserId) {
+        return [];
+    }
+
+    const username = query
+        .trim()
+        .replace(/^@+/, "")
         .toLowerCase();
 
     if (username.length < 2) {
@@ -191,23 +240,17 @@ export async function searchUsers(query, currentUserId) {
         .select("id, username, display_name, avatar_url")
         .ilike("username", `${username}%`)
         .neq("id", currentUserId)
-        .limit(10);
+        .order("username", { ascending: true })
+        .limit(20);
 
     if (error) {
         console.error("Ошибка поиска пользователей:", error);
         throw new Error("Не удалось выполнить поиск.");
     }
 
-    return (data || []).map(profile => {
-        const normalized = normalizeProfile(profile);
-
-        return {
-            ...profile,
-            nickname: normalized.display_name,
-            avatar: getNicknameInitial(normalized.display_name),
-            avatarUrl: normalized.avatar_url || null
-        };
-    });
+    return (data || [])
+        .map(formatUser)
+        .filter(Boolean);
 }
 
 /* ==============================
@@ -312,7 +355,6 @@ export async function searchChatMessages(query) {
             created_at
         `);
 
-    // Каждое слово должно присутствовать в сообщении.
     for (const word of words) {
         request = request.ilike(
             "content",
