@@ -9,6 +9,7 @@
     <meta name="description" content="Приватный мессенджер">
 
     <title>Upwave</title>
+    <link rel="icon" href="upwave.svg" type="image/svg+xml">
 
     <link rel="stylesheet" href="css/variables.css">
     <link rel="stylesheet" href="css/base.css">
@@ -21,6 +22,7 @@
     <link rel="stylesheet" href="css/new-chat.css">
     <link rel="stylesheet" href="css/invite-manager.css">
     <link rel="stylesheet" href="css/maintenance.css">
+    <link rel="stylesheet" href="css/identity.css">
 
     <style>
         body:not(.app-ready) #authScreen,
@@ -37,6 +39,7 @@
     <section class="auth-screen" id="authScreen">
 
         <div class="auth-card">
+            <h1 class="wave-brand"><img src="upwave.svg" alt="" width="44" height="44">Upwave</h1>
 
             <form class="auth-form" id="loginForm">
 
@@ -83,6 +86,29 @@
                     Нет аккаунта?
                     <button type="button" id="showRegister">Создать аккаунт</button>
                 </p>
+                <p class="auth-switch"><button type="button" id="showRecovery">Забыли пароль?</button></p>
+            </form>
+
+            <form class="auth-form" id="recoverForm" hidden>
+                <div class="auth-heading"><h2>Восстановление доступа</h2></div>
+                <label class="auth-field">Код восстановления
+                    <input name="code" type="password" autocomplete="off" required pattern="[0-9A-Fa-f]{48}" maxlength="48" placeholder="48 символов">
+                </label>
+                <label class="auth-field">Новый пароль
+                    <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+                </label>
+                <label class="auth-field">Повторите пароль
+                    <input name="confirmation" type="password" autocomplete="new-password" required>
+                </label>
+                <div class="auth-warning">
+                    <strong>Сохраните следующий код восстановления</strong>
+                    <p id="nextRecoveryCode" style="overflow-wrap:anywhere;user-select:all"></p>
+                    <p>После проверки старого кода этот код заменит его, даже если пароль сменить не удастся. Никому его не передавайте.</p>
+                    <label><input type="checkbox" required> Я сохранил новый код</label>
+                </div>
+                <div class="auth-message" id="recoverMessage" role="alert"></div>
+                <button class="auth-submit" type="submit">Сменить пароль</button>
+                <p class="auth-switch"><button type="button" id="cancelRecovery">Вернуться ко входу</button></p>
 
             </form>
 
@@ -186,6 +212,8 @@
                     <span></span>
                 </button>
 
+                <div class="wave-brand"><img src="upwave.svg" alt="" width="32" height="32">Upwave</div>
+
                 <button class="icon-button theme-button" id="themeButton" aria-label="Сменить тему"
                     title="Сменить тему">
                     <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -235,7 +263,7 @@
                     <path d="m20 20-4-4" />
                 </svg>
 
-                <input type="search" id="searchInput" placeholder="Поиск..." autocomplete="off">
+                <input type="search" id="searchInput" placeholder="Чаты и сообщения" aria-label="Поиск по чатам и сообщениям" autocomplete="off">
 
             </div>
 
@@ -243,7 +271,7 @@
 
                 <div class="section-heading">
 
-                    <span>ЧАТЫ</span>
+                    <span>Разговоры</span>
 
                     <div class="section-actions">
                         <span class="section-count" id="chatCount">0</span>
@@ -324,7 +352,21 @@
 
             <section class="messages-area" id="messagesArea">
 
-                <div class="welcome-screen" id="welcomeScreen"></div>
+                <div class="welcome-screen" id="welcomeScreen">
+                    <svg class="wave-lines" viewBox="0 0 520 160" aria-hidden="true">
+                        <defs>
+                            <path id="waveLine" d="M0 68 C120 68 148 184 260 68 S400 68 520 68"/>
+                        </defs>
+                        <use href="#waveLine" opacity=".2"/>
+                        <use href="#waveLine" y="9" opacity=".35"/>
+                        <use href="#waveLine" y="18" opacity=".55"/>
+                        <use href="#waveLine" y="27" opacity=".8"/>
+                        <use href="#waveLine" y="36"/>
+                    </svg>
+                    <h1>На своей волне</h1>
+                    <p>Выберите чат или начните новый разговор.</p>
+                    <button type="button" id="welcomeNewChat">Начать разговор</button>
+                </div>
 
                 <div class="messages-list" id="messagesList" hidden></div>
 
@@ -338,10 +380,13 @@
 
                 <form class="message-form" id="messageForm">
 
-                    <input type="text" id="messageInput" placeholder="Сообщение..." autocomplete="off" disabled>
+                    <input type="text" id="messageInput" placeholder="Напишите сообщение" aria-label="Сообщение" autocomplete="off" disabled>
 
                     <button type="submit" class="send-button" disabled aria-label="Отправить сообщение">
-                        ↑
+                        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 17c9 0 7-11 17-11m-6-3 6 3-3 6"/>
+                            <path d="M4 21c4 0 7-2 9-5"/>
+                        </svg>
                     </button>
 
                 </form>
@@ -389,77 +434,6 @@
             </div>
 
             <div class="new-chat-message" id="newChatMessage" role="status" aria-live="polite"></div>
-
-        </div>
-
-    </section>
-
-    <!-- ОКНО ПРОФИЛЯ -->
-
-    <section class="profile-overlay" id="profileOverlay" hidden>
-
-        <div class="profile-panel" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
-
-            <header class="profile-header">
-
-                <h2 id="profileTitle">Мой профиль</h2>
-
-                <button class="icon-button" id="closeProfileButton" aria-label="Закрыть профиль" title="Закрыть">
-                    ×
-                </button>
-
-            </header>
-
-            <div class="profile-content">
-
-                <div class="profile-avatar-section">
-
-                    <div class="profile-avatar" id="profileAvatar">
-
-                        <span id="profileAvatarFallback">A</span>
-
-                        <img id="profileAvatarImage" alt="Аватар профиля" hidden>
-
-                    </div>
-
-                    <div class="profile-avatar-actions">
-
-                        <strong>Фотография профиля</strong>
-
-                        <span>Выбери изображение с устройства</span>
-
-                        <input type="file" id="avatarFileInput" accept="image/*" hidden>
-
-                        <button class="profile-change-avatar" id="changeAvatarButton" type="button">
-                            Изменить фото
-                        </button>
-
-                        <button class="profile-remove-avatar" id="removeAvatarButton" type="button" hidden>
-                            Удалить фото
-                        </button>
-
-                    </div>
-
-                </div>
-
-                <div class="profile-divider"></div>
-
-                <div class="profile-field">
-                    <span>Имя</span>
-                    <strong id="profileName">Alisher</strong>
-                </div>
-
-                <div class="profile-field">
-                    <span>Имя пользователя</span>
-                    <strong id="profileUsername">@alisher</strong>
-                </div>
-
-                <div class="profile-field">
-                    <span>О себе</span>
-                    <strong id="profileBio">Пока ничего не указано</strong>
-                </div>
-
-            </div>
 
         </div>
 
@@ -539,6 +513,91 @@
 
     </section>
 
+    <dialog class="profile-panel" id="profileOverlay" aria-labelledby="profileTitle">
+        <div class="profile-sheet">
+            <header class="profile-bar">
+                <button type="button" id="profileClose" aria-label="Закрыть профиль" autofocus>
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 12H4m7-7-7 7 7 7"/>
+                    </svg>
+                </button>
+                <h2 id="profileTitle">Профиль</h2>
+                <img src="upwave.svg" alt="" width="30" height="30">
+            </header>
+            <p id="profileNotice" role="status"></p>
+            <div id="profileContent" hidden>
+                <section class="profile-hero">
+                    <svg class="profile-waves" viewBox="0 0 520 280" preserveAspectRatio="none" aria-hidden="true">
+                        <path fill="#a1e7ff" fill-opacity=".12" d="M0 96Q94 35 226 99T520 39V280H0Z"/>
+                        <path fill="#332960" fill-opacity=".55" d="M0 130Q135 64 244 127T520 69V280H0Z"/>
+                        <path fill="#161e41" fill-opacity=".7" d="M0 155C127 62 258 264 520 100V280H0Z"/>
+                        <path fill="none" stroke="#a5ffe4" stroke-opacity=".45" d="M0 157C127 64 258 266 520 102"/>
+                    </svg>
+                    <img id="profileBanner" alt="" hidden>
+                    <div class="profile-identity">
+                        <div class="profile-frame">
+                            <div class="profile-avatar">
+                                <span id="profileInitial" aria-hidden="true"></span>
+                                <img id="profilePhoto" alt="Аватар" hidden>
+                            </div>
+                            <span id="profileActivity" title="Последняя активность">…</span>
+                        </div>
+                        <div class="profile-heading">
+                            <h3 id="profileDisplayName"></h3>
+                            <p id="profileHandle"></p>
+                            <div id="profileAction"></div>
+                        </div>
+                    </div>
+                </section>
+                <div class="profile-body">
+                    <section id="profileDetails">
+                        <div class="profile-about">
+                            <h4>О себе</h4>
+                            <p id="profileDescription"></p>
+                        </div>
+                        <dl class="profile-meta">
+                            <div><dt>Роль</dt><dd id="profileRole"></dd></div>
+                            <div><dt>В Upwave с</dt><dd id="profileSince"></dd></div>
+                        </dl>
+                    </section>
+                    <div id="profileEditor"></div>
+                    <p class="profile-error" id="profileError" role="alert"></p>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
+    <template id="profileEditTemplate">
+        <form id="profileForm">
+            <fieldset>
+                <legend>Фотографии</legend>
+                <div class="profile-media">
+                    <input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp" hidden>
+                    <button type="button" id="changeAvatarButton">Изменить аватар</button>
+                    <button type="button" id="removeAvatarButton" aria-label="Удалить аватар">Удалить</button>
+                </div>
+                <div class="profile-media">
+                    <input type="file" id="bannerFileInput" accept="image/jpeg,image/png,image/webp" hidden>
+                    <button type="button" id="changeBannerButton">Выбрать баннер</button>
+                    <button type="button" id="removeBannerButton" aria-label="Удалить баннер">Удалить</button>
+                </div>
+                <small>JPG, PNG или WebP. Аватар до 2 МБ, баннер до 5 МБ. Для баннера лучше подойдёт горизонтальное фото.</small>
+                <p class="profile-error" id="profileFileError" role="alert"></p>
+                <label>Имя<input id="profileName" maxlength="50" required autocomplete="name"></label>
+                <label>Юзернейм
+                    <input id="profileUsername" minlength="4" maxlength="20" required
+                        pattern="[A-Za-z0-9_]{4,20}" autocomplete="username" autocapitalize="none">
+                    <small>После смены для входа понадобится новый юзернейм.</small>
+                </label>
+                <label>О себе<textarea id="profileBio" rows="4" maxlength="160" placeholder="Расскажите о себе"></textarea></label>
+                <div class="profile-actions">
+                    <button type="button" id="profileCancel">Отмена</button>
+                    <button type="submit" id="profileSave">Сохранить</button>
+                </div>
+            </fieldset>
+        </form>
+    </template>
     <script type="module" src="js/app.js"></script>
 
 </body>

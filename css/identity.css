@@ -1,0 +1,237 @@
+/* Диалоги */
+.app {
+    font-family: system-ui, sans-serif;
+    --tone: #50d9dc;
+}
+
+[data-tone="mint"] { --tone: #82e2b5; }
+[data-tone="iris"] { --tone: #b9aaff; }
+[data-tone="sky"] { --tone: #86c8ff; }
+[data-tone="apricot"] { --tone: #ffb58c; }
+
+[data-tone] {
+    --ink: color-mix(in srgb, var(--tone) 78%, var(--text));
+    --wash: color-mix(in srgb, var(--tone) 13%, var(--sidebar));
+    --edge: color-mix(in srgb, var(--tone) 32%, var(--sidebar));
+}
+
+[data-theme="light"] .app {
+    --text-secondary: #526674;
+}
+
+[data-theme="light"] [data-tone] {
+    --ink: color-mix(in srgb, var(--tone) 28%, #102532);
+    --wash: color-mix(in srgb, var(--tone) 23%, white);
+    --edge: color-mix(in srgb, var(--tone) 50%, #aabac5);
+}
+
+.section-heading {
+    font-size: 13px;
+    letter-spacing: .01em;
+    padding-bottom: 8px;
+}
+
+.section-count {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 12px;
+    background: var(--surface);
+    font-variant-numeric: tabular-nums;
+}
+
+.search-box { border-radius: 16px 16px 16px 6px; }
+.search-box:focus-within { border-color: var(--accent); }
+.chat-list { padding-inline: 10px; gap: 5px; }
+.chat-item { border-radius: 20px 20px 20px 7px; }
+.chat-item:focus-visible { outline-offset: 1px; }
+.chat-item-name { font-size: 15px; }
+.chat-item-bottom { gap: 8px; min-height: 21px; }
+.chat-item-message { font-size: 13px; min-width: 0; flex: 1; }
+.chat-unread {
+    flex: none;
+    min-width: 21px;
+    padding: 0 6px;
+    border-radius: 12px;
+    background: var(--tone);
+    color: #102532;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    line-height: 21px;
+}
+.chat-item-time, .message-time { font-variant-numeric: tabular-nums; }
+
+.chat-item .avatar, #headerAvatar {
+    border-radius: 38% 38% 38% 15%;
+    background: var(--wash);
+    color: var(--ink);
+    border: 1px solid var(--edge);
+}
+
+.chat-item.active {
+    background: linear-gradient(110deg, var(--wash), var(--sidebar));
+    border-color: var(--edge);
+    box-shadow: inset 3px 0 var(--tone);
+}
+
+.chat-item.active .chat-item-name,
+.message-author { color: var(--ink); }
+
+.chat-item.active .avatar {
+    background: var(--tone);
+    color: #102532;
+}
+
+#headerName, #headerStatus {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#headerStatus:empty { display: none; }
+.chat-header { border-bottom-color: var(--edge); }
+.chat-open .messages-area {
+    background: radial-gradient(ellipse 95% 380px at 100% -120px, var(--wash), transparent);
+}
+
+.messages-list, .message-footer {
+    max-width: 920px;
+    margin-inline: auto;
+}
+
+.messages-list { gap: 13px; }
+.message { animation: none; gap: 4px; }
+.message-author { overflow-wrap: anywhere; }
+.message-bubble { font-size: 15px; line-height: 1.5; border-radius: 20px; }
+.message.own .message-bubble {
+    background: linear-gradient(115deg, var(--wash), color-mix(in srgb, var(--tone) 22%, var(--sidebar)));
+    border-color: var(--edge);
+}
+.message-time { font-size: 11px; }
+.message:not(.own) .message-time { align-self: flex-start; }
+.history-button { border-color: var(--edge); color: var(--ink); }
+.history-button:hover { background: var(--wash); }
+
+.message-footer { background: transparent; border-top: 0; }
+.message-form {
+    height: 54px;
+    border-radius: 20px 20px 7px 20px;
+    background: var(--sidebar);
+    border-color: var(--edge);
+}
+.message-form:focus-within {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 3px var(--wash);
+}
+.send-button, .send-button:hover:not(:disabled) {
+    background: linear-gradient(120deg, var(--tone), #aff4cc);
+    color: #102532;
+    border-radius: 15px 15px 5px 15px;
+}
+@media (max-width: 700px) {
+    .search-box input, .message-form input { font-size: 16px; }
+    #headerAvatar { width: 38px; height: 38px; }
+    .chat-header-info { gap: 8px; }
+    .message-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+
+.wave-brand,
+.welcome-screen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, sans-serif;
+}
+
+.wave-brand {
+    gap: 8px;
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: -.055em;
+}
+
+.auth-card .wave-brand {
+    margin-bottom: 24px;
+    font-size: 28px;
+    gap: 11px;
+}
+
+.auth-screen,
+.welcome-screen {
+    background: radial-gradient(ellipse at 38% 36%, #42d7de12, transparent 56%),
+                radial-gradient(ellipse at 68% 48%, #aff4cc0c, transparent 50%), var(--bg);
+}
+
+.auth-card {
+    border-radius: 30px 30px 30px 10px;
+    border-top-color: #42d7de59;
+}
+
+.welcome-screen {
+    flex-direction: column;
+    min-height: 100%;
+    text-align: center;
+    padding-block: 24px;
+}
+
+.wave-lines {
+    width: min(100%, 520px);
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    mask-image: linear-gradient(90deg, transparent, black 35% 65%, transparent);
+}
+
+.welcome-screen h1 {
+    margin: 18px 0 8px;
+    font-size: clamp(24px, 3vw, 38px);
+    letter-spacing: -.045em;
+    line-height: 1.15;
+}
+
+.welcome-screen p {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+}
+
+[data-theme="light"] :is(.welcome-screen p, .auth-heading p, .auth-switch) {
+    color: #526674;
+}
+
+#welcomeNewChat,
+.auth-submit {
+    min-height: 46px;
+    border: 0;
+    border-radius: 16px 16px 16px 5px;
+    background: linear-gradient(110deg, #42d7de, #aff4cc);
+    color: #102b38;
+    font-weight: 700;
+}
+
+#welcomeNewChat {
+    margin-top: 24px;
+    padding: 0 24px;
+    font-size: 14px;
+}
+
+#welcomeNewChat:hover,
+.auth-submit:enabled:hover {
+    background: linear-gradient(110deg, #aff4cc, #42d7de);
+}
+
+@media (max-height: 650px) {
+    .auth-card .wave-brand { margin-bottom: 14px; font-size: 22px; }
+    .wave-lines { max-height: 90px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .wave-lines use {
+        animation: wave-arrival .7s ease-out backwards;
+    }
+    .wave-lines use:nth-of-type(even) { animation-delay: .1s; }
+    @keyframes wave-arrival {
+        from { transform: translateY(-10px); opacity: 0; }
+    }
+}

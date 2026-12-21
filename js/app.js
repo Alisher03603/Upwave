@@ -1,16 +1,20 @@
 
 import { renderChatList } from "./components/chatList.js";
+import { markRead, refreshInbox, setPreview } from "./services/inbox.js";
 import { initMenu } from "./components/menu.js";
 import { initNewChat } from "./components/newChat.js";
 import { initInviteManager } from "./components/inviteManager.js";
 
 import {
     openChat,
+    prependMessages,
     renderMessages,
     scrollMessagesToBottom
 } from "./pages/chat.js";
 
-import { setProfileUser } from "./pages/profile.js";
+import { setProfileUser, handleProfileBack } from "./pages/profile.js";
+import { trackActivity } from "./services/activity.js";
+import { loadProfile } from "./services/profileService.js";
 
 import { initTheme } from "./theme.js";
 import { initNavigation } from "./navigation.js";
@@ -19,6 +23,7 @@ import { supabase } from "./services/supabase.js";
 
 import {
     loadUserChats,
+    createDirectChat,
     loadChatMessages,
     sendChatMessage
 } from "./services/chatService.js";
@@ -355,7 +360,12 @@ async function checkMaintenanceAccess(authUser = null) {
    REALTIME — ОСТАНОВКА ПОДПИСКИ
 ============================== */
 
+let realtimeVersion = 0;
+let syncTimer;
+
 function stopRealtimeSubscription() {
+    realtimeVersion++;
+    clearTimeout(syncTimer);
     if (!stopRealtimeMessages) return;
 
     stopRealtimeMessages();
@@ -366,19 +376,103 @@ function stopRealtimeSubscription() {
    REALTIME — НОВЫЕ СООБЩЕНИЯ
 ============================== */
 
+async function syncOpenChat(version, chat, requestId, attempt = 0) {
+    const valid = () => version === realtimeVersion
+        && activeChat === chat && requestId === chatLoadRequest;
+    if (!valid()) return;
+
+    const retry = delay => {
+        if (valid() && attempt < 5) {
+            syncTimer = setTimeout(() => {
+                syncOpenChat(version, chat, requestId, attempt + 1);
+            }, delay);
+        }
+    };
+    if (document.getElementById("messageInput").disabled || chat.loadingOlder) {
+        retry(1000);
+        return;
+    }
+
+    try {
+        const boundary = chat.oldest;
+        const previous = new Set(chat.messages);
+        const pages = [];
+        let page;
+        do {
+            page = await loadChatMessages(chat.id, currentUser.id, page?.messages[0]);
+            if (!valid()) return;
+            pages.push(page.messages);
+        } while (boundary && page.hasOlder &&
+            !page.messages.some(item => String(item.id) === String(boundary.id)) &&
+            page.messages[0].createdAt >= boundary.createdAt);
+
+        if (chat.loadingOlder || chat.oldest !== boundary) {
+            retry(500);
+            return;
+        }
+        const loaded = pages.reverse().flat();
+        const start = boundary
+            ? loaded.findIndex(item => String(item.id) === String(boundary.id))
+            : -1;
+        const history = start > 0 ? loaded.slice(start) : loaded;
+        const ids = new Set(history.map(item => String(item.id)));
+        const extra = chat.messages.filter(item =>
+            (item.pending || !previous.has(item)) && !ids.has(String(item.id))
+        );
+        chat.messages = history.concat(extra).sort((a, b) =>
+            Date.parse(a.createdAt) - Date.parse(b.createdAt)
+        );
+        chat.oldest = history[0];
+        chat.hasOlder = start > 0 || page.hasOlder;
+        chat.messagesLoadedAt = Date.now();
+        chat.needsSync = false;
+        const last = chat.messages.at(-1);
+        if (last) {
+            setPreview(chat, last);
+        }
+        renderMessages(chat);
+        updateChatList();
+    } catch (error) {
+        if (valid()) {
+            console.warn("Не удалось обновить историю чата.", error);
+            retry(1000 * 2 ** attempt);
+        }
+    }
+}
+
 function startRealtimeMessages() {
     stopRealtimeSubscription();
+    const version = realtimeVersion;
+    let discovering = false;
+    async function discoverChats() {
+        if (discovering) return;
+        discovering = true;
+        try {
+            const chats = await loadUserChats(currentUser.id);
+            if (version !== realtimeVersion) return;
+            const known = new Set(userChats.map(chat => chat.id));
+            userChats.push(...chats.filter(chat => !known.has(chat.id)));
+            refreshChatSummaries(true);
+            updateChatList();
+        } catch (error) {
+            console.warn("Не удалось обновить список чатов", error);
+        } finally {
+            discovering = false;
+        }
+    }
 
     stopRealtimeMessages = subscribeToMessages(
         message => {
-            if (!currentUser || !message) return;
+            if (version !== realtimeVersion || !currentUser || !message) return;
 
             const chat = userChats.find(
                 item => String(item.id) === String(message.chat_id)
             );
 
-            // Обрабатываем только чаты текущего пользователя.
-            if (!chat) return;
+            if (!chat) {
+                discoverChats();
+                return;
+            }
 
             const senderId = message.sender_id;
             const isOwn = String(senderId) === String(currentUser.id);
@@ -433,7 +527,7 @@ function startRealtimeMessages() {
             const hasLoadedMessages =
                 typeof chat.messagesLoadedAt === "number";
 
-            if (hasLoadedMessages) {
+            if (hasLoadedMessages || chat === activeChat) {
                 // Если собственное сообщение уже отображается
                 // как отправляющееся, заменяем его.
                 const pendingIndex = chat.messages.findIndex(
@@ -449,32 +543,21 @@ function startRealtimeMessages() {
                     chat.messages.push(newMessage);
                 }
 
-                chat.messagesLoadedAt = Date.now();
+                if (hasLoadedMessages) chat.messagesLoadedAt = Date.now();
             }
 
             // Обновляем последнее сообщение.
-            chat.lastMessage = message.content;
-            chat.time = formattedTime;
-            chat.lastMessageAt = createdAt;
-
-            // Перемещаем чат вверх по времени последнего сообщения.
-            userChats.sort((a, b) => {
-                const dateA = new Date(
-                    a.lastMessageAt || a.created_at || 0
-                ).getTime();
-
-                const dateB = new Date(
-                    b.lastMessageAt || b.created_at || 0
-                ).getTime();
-
-                return dateB - dateA;
-            });
+            if (!isOwn && String(chat.lastMessageId) !== String(message.id)) {
+                chat.unread++;
+            }
+            setPreview(chat, newMessage);
 
             // Если чат открыт — отображаем новое сообщение.
             if (
                 activeChat
                 && String(activeChat.id) === String(chat.id)
                 && hasLoadedMessages
+                && !document.getElementById("messageInput").disabled
             ) {
                 renderMessages(chat);
             }
@@ -483,7 +566,13 @@ function startRealtimeMessages() {
         },
 
         status => {
-            console.log("Upwave Realtime:", status);
+            if (version !== realtimeVersion || !currentUser) return;
+            clearTimeout(syncTimer);
+            for (const chat of userChats) chat.needsSync = true;
+            if (status === "SUBSCRIBED") refreshChatSummaries(true);
+            if (status === "SUBSCRIBED" && activeChat) {
+                syncOpenChat(version, activeChat, chatLoadRequest);
+            }
         }
     );
 }
@@ -524,11 +613,7 @@ async function showMessenger(authUser) {
     }
 
     const [profileResult, chatsResult] = await Promise.allSettled([
-        supabase
-            .from("profiles")
-            .select("id, username, display_name, bio, avatar_url, created_at, role")
-            .eq("id", authUser.id)
-            .single(),
+        loadProfile(authUser.id, true),
 
         loadUserChats(authUser.id)
     ]);
@@ -545,13 +630,10 @@ async function showMessenger(authUser) {
         return;
     }
 
-    if (!profileResponse || profileResponse.error || !profileResponse.data) {
-        const profileError = profileResponse?.error
-            || profileResult.reason;
-
+    if (!profileResponse) {
         console.error(
             "Ошибка загрузки профиля:",
-            profileError
+            profileResult.reason
         );
 
         showConnectionScreen(
@@ -561,26 +643,10 @@ async function showMessenger(authUser) {
         return;
     }
 
-    const profile = profileResponse.data;
+    currentUser = profileResponse;
 
-    currentUser = {
-        id: profile.id,
-        username: profile.username,
-        displayName: profile.display_name,
-        bio: profile.bio || "",
-        avatarUrl: profile.avatar_url || "",
-        createdAt: profile.created_at,
-        role: profile.role
-    };
-
-    console.log("OWN PROFILE FROM DATABASE:", {
-        id: currentUser.id,
-        username: currentUser.username,
-        displayName: currentUser.displayName,
-        authUserId: authUser.id
-    });
-
-    setProfileUser(currentUser);
+    setProfileUser(currentUser, writeFromProfile);
+    trackActivity(currentUser.id);
 
     if (chatsResult.status === "fulfilled") {
         userChats = chatsResult.value;
@@ -622,6 +688,7 @@ async function showMessenger(authUser) {
     }
 
     // Запускаем подписку после загрузки чатов.
+    refreshChatSummaries();
     startRealtimeMessages();
 }
 
@@ -645,6 +712,7 @@ function initMobileNavigation() {
     });
 
     window.addEventListener("popstate", () => {
+        if (handleProfileBack()) return;
         if (ignoreNextPopState) {
             ignoreNextPopState = false;
             return;
@@ -691,12 +759,45 @@ function closeChat(updateHistory = true) {
    ВЫБОР ЧАТА
 ============================== */
 
+const historyList = document.getElementById("messagesList");
+
+historyList.addEventListener("click", async event => {
+    const button = event.target.closest(".history-button");
+    const chat = activeChat;
+    if (!button || !chat?.hasOlder || chat.loadingOlder) return;
+
+    const requestId = chatLoadRequest;
+    chat.loadingOlder = true;
+    button.disabled = true;
+    button.textContent = "Загрузка…";
+    try {
+        const page = await loadChatMessages(chat.id, currentUser.id, chat.oldest);
+        if (requestId !== chatLoadRequest || activeChat !== chat) return;
+        chat.loadingOlder = false;
+        chat.hasOlder = page.hasOlder;
+        chat.oldest = page.messages[0];
+        const ids = new Set(chat.messages.map(item => String(item.id)));
+        const older = page.messages.filter(item => !ids.has(String(item.id)));
+        chat.messages.unshift(...older);
+        prependMessages(chat, older);
+    } catch (error) {
+        if (requestId !== chatLoadRequest || activeChat !== chat) return;
+        chat.loadingOlder = false;
+        const retry = historyList.querySelector(".history-button");
+        if (retry) {
+            retry.disabled = false;
+            retry.textContent = "Не удалось загрузить. Повторить";
+        }
+    }
+});
+
 async function selectChat(chat, targetMessageId = null) {
     if (!chat) return;
 
     const wasChatOpen = Boolean(activeChat);
 
     activeChat = chat;
+    chat.loadingOlder = false;
 
     const requestId = ++chatLoadRequest;
 
@@ -715,6 +816,7 @@ async function selectChat(chat, targetMessageId = null) {
         && typeof chat.messagesLoadedAt === "number";
 
     const cacheIsFresh = hasCache
+        && !chat.needsSync
         && Date.now() - chat.messagesLoadedAt < MESSAGE_CACHE_TIME;
 
     const targetInCache = targetMessageId
@@ -732,8 +834,8 @@ async function selectChat(chat, targetMessageId = null) {
     }
 
     if (
-        cacheIsFresh
-        || (targetMessageId && targetInCache)
+        (cacheIsFresh && !targetMessageId)
+        || (targetMessageId && targetInCache && !chat.needsSync)
     ) {
         renderMessages(chat, {
             forceBottom: !targetMessageId
@@ -742,6 +844,7 @@ async function selectChat(chat, targetMessageId = null) {
         input.disabled = false;
         sendButton.disabled = false;
 
+        scheduleReadCheck();
         if (targetMessageId) {
             scrollToSearchMessage(targetMessageId);
         } else {
@@ -753,50 +856,38 @@ async function selectChat(chat, targetMessageId = null) {
 
     input.disabled = true;
     sendButton.disabled = true;
+    historyList.textContent = "Загрузка…";
+    const previous = new Set(chat.messages);
+    const userId = currentUser.id;
 
     try {
-        const messages = await loadChatMessages(
-            chat.id,
-            currentUser.id
-        );
-
-        if (
-            requestId !== chatLoadRequest
-            || String(activeChat?.id) !== String(chat.id)
-        ) {
-            return;
+        let page = await loadChatMessages(chat.id, userId);
+        if (requestId !== chatLoadRequest || activeChat !== chat) return;
+        const pages = [page.messages];
+        while (targetMessageId && page.hasOlder &&
+            !page.messages.some(item => String(item.id) === String(targetMessageId))) {
+            page = await loadChatMessages(chat.id, userId, page.messages[0]);
+            if (requestId !== chatLoadRequest || activeChat !== chat) return;
+            pages.push(page.messages);
         }
 
-        // Не теряем сообщения, пришедшие через Realtime
-        // во время загрузки истории.
-        const realtimeMessages = chat.messages || [];
-
-        const mergedMessages = [
-            ...messages
-        ];
-
-        realtimeMessages.forEach(realtimeMessage => {
-            const exists = mergedMessages.some(
-                item => String(item.id) === String(realtimeMessage.id)
-            );
-
-            if (!exists) {
-                mergedMessages.push(realtimeMessage);
+        const mergedMessages = pages.reverse().flat();
+        chat.oldest = mergedMessages[0];
+        chat.hasOlder = page.hasOlder;
+        const ids = new Set(mergedMessages.map(item => String(item.id)));
+        for (const item of chat.messages) {
+            if ((item.pending || !previous.has(item)) && !ids.has(String(item.id))) {
+                mergedMessages.push(item);
             }
-        });
-
-        mergedMessages.sort((a, b) =>
-            new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
-        );
-
+        }
         chat.messages = mergedMessages;
+        chat.needsSync = false;
         chat.messagesLoadedAt = Date.now();
 
         if (mergedMessages.length > 0) {
             const lastMessage = mergedMessages[mergedMessages.length - 1];
 
-            chat.lastMessage = lastMessage.text;
-            chat.time = lastMessage.time;
+            setPreview(chat, lastMessage);
         }
 
         renderMessages(chat, {
@@ -904,6 +995,33 @@ function selectSearchMessage(message) {
    ОБНОВЛЕНИЕ СПИСКА ЧАТОВ
 ============================== */
 
+function refreshChatSummaries(refreshLatest = false) {
+    const owner = currentUser;
+    refreshInbox(userChats, owner.id, () => {
+        if (currentUser === owner) updateChatList();
+    }, refreshLatest).catch(error => console.warn("Ошибка обновления диалогов", error));
+}
+
+const readingArea = document.getElementById("messagesArea");
+let readFrame;
+function scheduleReadCheck() {
+    if (readFrame) return;
+    readFrame = requestAnimationFrame(() => {
+        readFrame = null;
+        const chat = activeChat;
+        if (!chat || document.hidden || document.getElementById("profileOverlay").open || !readingArea.clientHeight ||
+            document.getElementById("messageInput").disabled) return;
+        const last = historyList.lastElementChild;
+        if (!last || last.dataset.messageId !== String(chat.lastMessageId)) return;
+        if (readingArea.scrollHeight - readingArea.scrollTop - readingArea.clientHeight > 4) return;
+        if (markRead(chat)) updateChatList();
+    });
+}
+readingArea.addEventListener("scroll", scheduleReadCheck, { passive: true });
+document.addEventListener("visibilitychange", scheduleReadCheck);
+document.getElementById("profileOverlay").addEventListener("close", scheduleReadCheck);
+window.addEventListener("resize", scheduleReadCheck);
+
 function updateChatList(
     filteredChats = displayedChats,
     searchMessages = displayedSearchMessages
@@ -916,6 +1034,10 @@ function updateChatList(
         ? searchMessages
         : [];
 
+    scheduleReadCheck();
+    userChats.sort((a, b) =>
+        Date.parse(b.lastMessageAt || b.created_at) - Date.parse(a.lastMessageAt || a.created_at)
+    );
     renderChatList(
         displayedChats,
         selectChat,
@@ -943,10 +1065,24 @@ function updateChatList(
    СОЗДАНИЕ И ОТКРЫТИЕ ЧАТА
 ============================== */
 
-async function handleChatCreated({ id }) {
+async function writeFromProfile(userId, stillOpen) {
+    if (!currentUser || currentUser.id === userId) return;
+    const existing = userChats.find(chat => chat.userId === userId);
+    if (existing === activeChat) {
+        scrollMessagesToBottom();
+        return;
+    }
+    if (existing) return selectChat(existing);
+    const id = await createDirectChat(userId);
+    if (stillOpen()) await handleChatCreated({ id }, stillOpen);
+}
+
+async function handleChatCreated({ id }, stillOpen = () => true) {
     const updatedChats = await loadUserChats(currentUser.id);
+    if (!stillOpen()) return;
 
     userChats.splice(0, userChats.length, ...updatedChats);
+    refreshChatSummaries();
 
     const searchInput = document.getElementById("searchInput");
 
@@ -1012,8 +1148,7 @@ function initMessages() {
         selectedChat.messages.push(temporaryMessage);
         selectedChat.messagesLoadedAt = Date.now();
 
-        selectedChat.lastMessage = text;
-        selectedChat.time = temporaryMessage.time;
+        setPreview(selectedChat, temporaryMessage);
 
         input.value = "";
 
@@ -1042,9 +1177,7 @@ function initMessages() {
 
             selectedChat.messagesLoadedAt = Date.now();
 
-            selectedChat.lastMessage = savedMessage.text;
-            selectedChat.time = savedMessage.time;
-            selectedChat.lastMessageAt = savedMessage.createdAt;
+            if (selectedChat.lastMessageId === temporaryId) setPreview(selectedChat, savedMessage);
 
             if (activeChat?.id === selectedChat.id) {
                 renderMessages(selectedChat, {
@@ -1067,8 +1200,7 @@ function initMessages() {
                 selectedChat.messages.length - 1
             ];
 
-            selectedChat.lastMessage = lastMessage?.text || "";
-            selectedChat.time = lastMessage?.time || "";
+            setPreview(selectedChat, lastMessage);
 
             if (activeChat?.id === selectedChat.id) {
                 renderMessages(selectedChat, {
@@ -1259,6 +1391,8 @@ window.addEventListener("online", () => {
         !connectionScreen.hidden
     ) {
         checkSession();
+    } else if (currentUser && stopRealtimeMessages) {
+        startRealtimeMessages();
     }
 });
 
@@ -1282,6 +1416,8 @@ window.addEventListener("offline", () => {
 
 supabase.auth.onAuthStateChange(event => {
     if (event === "SIGNED_OUT") {
+        trackActivity(null);
+        setProfileUser(null);
         stopRealtimeSubscription();
 
         activeChat = null;

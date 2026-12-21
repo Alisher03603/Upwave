@@ -365,6 +365,7 @@ export function initNewChat(currentUser, onChatCreated) {
     ============================== */
 
     openButton.addEventListener("click", openWindow);
+    document.getElementById("welcomeNewChat").addEventListener("click", openWindow);
 
     closeButton.addEventListener("click", closeWindow);
 

@@ -258,8 +258,75 @@ function initLogin(onAuthenticated) {
 ============================== */
 
 export function initAuth(onAuthenticated) {
+    initRecovery();
     initFormSwitching();
     initPasswordToggles();
     initRegistration();
     initLogin(onAuthenticated);
+}
+
+function initRecovery() {
+    const form = document.getElementById("recoverForm");
+    const login = document.getElementById("loginForm");
+    const output = document.getElementById("nextRecoveryCode");
+    const message = document.getElementById("recoverMessage");
+    const cancel = document.getElementById("cancelRecovery");
+    const submit = form.querySelector("button[type=submit]");
+    const notice = document.getElementById("loginMessage");
+
+    function close() {
+        form.reset();
+        output.textContent = "";
+        form.hidden = true;
+        login.hidden = false;
+        document.getElementById("loginPassword").value = "";
+        resetPasswordToggle("loginPassword");
+        clearMessage(notice);
+    }
+
+    cancel.addEventListener("click", close);
+    document.getElementById("showRecovery").addEventListener("click", () => {
+        document.getElementById("recoveryBox")?.remove();
+        clearMessage(message);
+        output.textContent = Array.from(crypto.getRandomValues(new Uint8Array(24)),
+            byte => byte.toString(16).padStart(2, "0")).join("");
+        login.hidden = true;
+        form.hidden = false;
+        form.elements.code.focus();
+    });
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        const password = form.elements.password.value;
+        if (password !== form.elements.confirmation.value) {
+            showMessage(message, "Пароли не совпадают.");
+            return;
+        }
+        clearMessage(message);
+        cancel.disabled = true;
+        setLoading(submit, true, "Сменить пароль");
+        try {
+            const { data, error } = await supabase.functions.invoke("bright-api", {
+                body: {
+                    action: "recover", password,
+                    code: form.elements.code.value.toLowerCase(),
+                    replacement: output.textContent
+                }
+            });
+            if (error?.context?.status === 400) {
+                showMessage(message, await getFunctionErrorMessage(error));
+                return;
+            }
+            if (error || !data?.success) throw new Error();
+            close();
+            document.getElementById("loginUsername").value = data.username || "";
+            showMessage(notice, "Пароль изменён. Войдите с новым паролем.", "success");
+        } catch {
+            showMessage(message, "Сохраните оба кода. Проверьте вход с новым паролем. Если он не работает, откройте восстановление заново и попробуйте новый код, затем старый.");
+        } finally {
+            cancel.disabled = false;
+            setLoading(submit, false, "Сменить пароль");
+        }
+    });
 }

@@ -3,6 +3,23 @@
    ОБЛАСТЬ ПЕРЕПИСКИ
 ============================== */
 
+.history-button {
+    align-self: center;
+    padding: 10px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border-color, #708696);
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    color: inherit;
+    cursor: pointer;
+}
+
+.history-button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
 .messages-area {
     position: relative;
     flex: 1;

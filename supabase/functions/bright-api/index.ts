@@ -790,11 +790,43 @@ export default {
 
                     // ВОССТАНОВЛЕНИЕ
 
-                    case "recover":
-                        return response({
-                            success: false,
-                            error: "Восстановление пока не реализовано."
-                        }, 501);
+                    case "recover": {
+                        const { code, replacement, password } = body;
+                        const validCode = (value: unknown) =>
+                            typeof value === "string" && /^[a-f0-9]{48}$/.test(value);
+                        if (!validCode(code) || !validCode(replacement) || code === replacement ||
+                            typeof password !== "string" || password.length < 8 || password.length > 128) {
+                            return response({ success: false, error: "Проверьте код и новый пароль." }, 400);
+                        }
+
+                        // Условная замена допускает только один запрос со старым кодом.
+                        // Пользователь сохраняет следующий код до отправки формы.
+                        const { data: claim, error: claimError } = await admin
+                            .from("recovery_codes")
+                            .update({ code_hash: await hashCode(replacement) })
+                            .eq("code_hash", await hashCode(code))
+                            .select("user_id")
+                            .maybeSingle();
+                        if (claimError) {
+                            return response({ success: false, error: "Восстановление временно недоступно." }, 503);
+                        }
+                        if (!claim) {
+                            return response({ success: false, error: "Код неверен или уже использован." }, 400);
+                        }
+
+                        const { error: resetError } = await admin.auth.admin.updateUserById(
+                            claim.user_id, { password }
+                        );
+                        if (resetError) {
+                            return response({
+                                success: false,
+                                error: "Код уже заменён. Начните заново с сохранённым новым кодом и другим паролем."
+                            }, 400);
+                        }
+                        const { data: profile } = await admin.from("profiles")
+                            .select("username").eq("id", claim.user_id).maybeSingle();
+                        return response({ success: true, username: profile?.username });
+                    }
 
                     default:
                         return response({

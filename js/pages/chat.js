@@ -1,5 +1,6 @@
 
-import { openUserProfile } from "./profile.js";
+import { openUserProfile, prepareProfile } from "./profile.js";
+import { chatSubtitle, chatTone } from "../components/chatIdentity.js";
 
 /* ==============================
    ПРОВЕРКА ПОЛОЖЕНИЯ ПРОКРУТКИ
@@ -51,6 +52,7 @@ export function openChat(chat) {
     const headerStatus = document.getElementById("headerStatus");
 
     welcome.hidden = true;
+    chatHeader.closest(".main-content").dataset.tone = chatTone(chat.id);
 
     chatHeader.hidden = false;
     messagesList.hidden = false;
@@ -70,11 +72,11 @@ export function openChat(chat) {
         headerAvatar.append(image);
     } else {
         headerAvatar.textContent = chat.type === "group"
-            ? (chat.avatar || "👥")
+            ? (Array.from(chat.name || "Г")[0].toLocaleUpperCase("ru-RU"))
             : (chat.avatar || "?");
     }
 
-    headerStatus.textContent = chat.status || "";
+    headerStatus.textContent = chatSubtitle(chat);
 
     const canOpenProfile =
         chat.type !== "group" && Boolean(chat.userId);
@@ -84,6 +86,7 @@ export function openChat(chat) {
         canOpenProfile
     );
 
+    chatHeader.onpointerenter = canOpenProfile ? () => prepareProfile(chat.userId) : null;
     chatHeader.onclick = canOpenProfile
         ? (event) => {
             if (event.target.closest("button")) return;
@@ -264,18 +267,13 @@ function createMessageElement(message, chat) {
         author.className = "message-author";
         author.textContent = message.author;
 
-        const authorUser = chat.type === "group"
-            ? chat.members?.find(
-                member => String(member.id) === String(message.senderId)
-            )
-            : null;
-
         const authorId = chat.type === "group"
-            ? authorUser?.id
+            ? message.senderId
             : chat.userId;
 
         if (authorId) {
             author.classList.add("profile-clickable");
+            author.onpointerenter = () => prepareProfile(authorId);
 
             author.addEventListener("click", () => {
                 openUserProfile(authorId);
@@ -322,6 +320,27 @@ function createMessageElement(message, chat) {
    ОТОБРАЖЕНИЕ СООБЩЕНИЙ
 ============================== */
 
+export function prependMessages(chat, older) {
+    const list = document.getElementById("messagesList");
+    const area = document.getElementById("messagesArea");
+    const anchor = list.querySelector(".message");
+    const top = anchor.getBoundingClientRect().top;
+    const fragment = document.createDocumentFragment();
+    for (const message of older) {
+        fragment.append(createMessageElement(message, chat));
+    }
+    const button = list.querySelector(".history-button");
+    if (chat.hasOlder) {
+        button.disabled = false;
+        button.textContent = "Показать предыдущие";
+    } else {
+        button.remove();
+    }
+    anchor.before(fragment);
+    area.scrollTop += anchor.getBoundingClientRect().top - top;
+    updateFloatingDate(area, list);
+}
+
 export function renderMessages(chat, options = {}) {
     const messagesList = document.getElementById("messagesList");
     const messagesArea = document.getElementById("messagesArea");
@@ -333,6 +352,15 @@ export function renderMessages(chat, options = {}) {
 
     const fragment = document.createDocumentFragment();
 
+    if (chat.hasOlder) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "history-button";
+        button.disabled = Boolean(chat.loadingOlder);
+        button.textContent = chat.loadingOlder ? "Загрузка…" : "Показать предыдущие";
+        fragment.append(button);
+    }
+
     if (Array.isArray(chat.messages)) {
         chat.messages.forEach(message => {
             fragment.append(
@@ -342,6 +370,7 @@ export function renderMessages(chat, options = {}) {
     }
 
     messagesList.replaceChildren(fragment);
+    const first = messagesList.firstChild;
 
     initFloatingDate(messagesArea, messagesList);
 
@@ -353,6 +382,7 @@ export function renderMessages(chat, options = {}) {
         );
 
     requestAnimationFrame(() => {
+        if (first !== messagesList.firstChild) return;
         if (shouldScrollToBottom) {
             messagesArea.scrollTop = messagesArea.scrollHeight;
         } else {

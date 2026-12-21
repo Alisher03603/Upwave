@@ -1,5 +1,6 @@
 
 import { supabase } from "./supabase.js";
+import { applyLatest, initInbox, finishInboxSetup } from "./inbox.js";
 
 /* ==============================
    НОРМАЛИЗАЦИЯ НИКНЕЙМА
@@ -97,6 +98,7 @@ export async function loadUserChats(userId) {
             type,
             description,
             created_at,
+            messages(id, sender_id, content, created_at),
 
             user_members:chat_members!inner(
                 user_id
@@ -113,6 +115,9 @@ export async function loadUserChats(userId) {
             )
         `)
         .eq("user_members.user_id", userId)
+        .order("created_at", { referencedTable: "messages", ascending: false })
+        .order("id", { referencedTable: "messages", ascending: false })
+        .limit(1, { referencedTable: "messages" })
         .order("created_at", { ascending: false });
 
     if (error) {
@@ -120,7 +125,7 @@ export async function loadUserChats(userId) {
         throw new Error("Не удалось загрузить список чатов.");
     }
 
-    return (data || []).map(chat => {
+    const chats = (data || []).map(chat => {
         const members = (chat.chat_members || [])
             .map(member => normalizeProfile(member.profiles))
             .filter(Boolean);
@@ -153,8 +158,9 @@ export async function loadUserChats(userId) {
             ? "👥"
             : getNicknameInitial(nickname || otherUser?.username);
 
-        return {
+        const result = {
             id: chat.id,
+            created_at: chat.created_at,
 
             name,
             type: chat.type,
@@ -183,7 +189,12 @@ export async function loadUserChats(userId) {
             messages: [],
             members
         };
+        applyLatest(result, chat.messages[0]);
+        initInbox(result, userId);
+        return result;
     });
+    finishInboxSetup(userId);
+    return chats;
 }
 
 /* ==============================
@@ -277,8 +288,10 @@ export async function createDirectChat(targetUserId) {
    ЗАГРУЗКА СООБЩЕНИЙ
 ============================== */
 
-export async function loadChatMessages(chatId, currentUserId) {
-    const { data, error } = await supabase
+const PAGE_SIZE = 50;
+
+export async function loadChatMessages(chatId, currentUserId, before = null) {
+    let request = supabase
         .from("messages")
         .select(`
             id,
@@ -291,15 +304,26 @@ export async function loadChatMessages(chatId, currentUserId) {
                 display_name
             )
         `)
-        .eq("chat_id", chatId)
-        .order("created_at", { ascending: true });
+        .eq("chat_id", chatId);
+
+    if (before) {
+        const { createdAt, id } = before;
+        request = request.or(
+            `created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`
+        );
+    }
+
+    const { data, error } = await request
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(PAGE_SIZE + 1);
 
     if (error) {
         console.error("Ошибка загрузки сообщений:", error);
         throw new Error("Не удалось загрузить сообщения.");
     }
 
-    return (data || []).map(message => ({
+    const messages = data.slice(0, PAGE_SIZE).reverse().map(message => ({
         id: message.id,
 
         author: message.profiles?.display_name
@@ -320,6 +344,8 @@ export async function loadChatMessages(chatId, currentUserId) {
         senderId: message.sender_id,
         createdAt: message.created_at
     }));
+
+    return { messages, hasOlder: data.length > PAGE_SIZE };
 }
 
 /* ==============================

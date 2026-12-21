@@ -1,4 +1,6 @@
 
+import { chatTone } from "./chatIdentity.js";
+
 /* ==============================
    ПЕРВАЯ БУКВА НИКНЕЙМА
 ============================== */
@@ -32,7 +34,7 @@ function renderAvatar(avatar, chat) {
     avatar.replaceChildren();
 
     if (chat?.type === "group") {
-        avatar.textContent = "Г";
+        avatar.textContent = getNicknameInitial(chat.name);
         return;
     }
 
@@ -47,7 +49,7 @@ function renderAvatar(avatar, chat) {
         return;
     }
 
-    avatar.textContent = getNicknameInitial(chat?.nickname);
+    avatar.textContent = getNicknameInitial(chat?.nickname || chat?.name);
 }
 
 /* ==============================
@@ -143,6 +145,8 @@ export function renderChatList(
 
     if (!chatList) return;
 
+    const focusedId = chatList.contains(document.activeElement)
+        ? document.activeElement.dataset.id : null;
     chatList.replaceChildren();
 
     const searchInput = document.getElementById("searchInput");
@@ -150,20 +154,23 @@ export function renderChatList(
 
     // Обычные чаты.
     chats.forEach(chat => {
-        const item = document.createElement("div");
+        const item = document.createElement("button");
+        item.type = "button";
+        item.dataset.tone = chatTone(chat.id);
 
         item.className = "chat-item";
         item.dataset.id = chat.id;
 
-        const avatar = document.createElement("div");
+        const avatar = document.createElement("span");
+        avatar.setAttribute("aria-hidden", "true");
         avatar.className = "avatar avatar-cyan";
 
         renderAvatar(avatar, chat);
 
-        const content = document.createElement("div");
+        const content = document.createElement("span");
         content.className = "chat-item-content";
 
-        const top = document.createElement("div");
+        const top = document.createElement("span");
         top.className = "chat-item-top";
 
         const name = document.createElement("strong");
@@ -174,15 +181,26 @@ export function renderChatList(
         time.className = "chat-item-time";
         time.textContent = chat.time || "";
 
-        const bottom = document.createElement("div");
+        const bottom = document.createElement("span");
         bottom.className = "chat-item-bottom";
 
-        const message = document.createElement("p");
+        const message = document.createElement("span");
         message.className = "chat-item-message";
-        message.textContent = chat.lastMessage || "";
+        message.textContent = chat.lastMessage || "Пока нет сообщений";
+        if (chat.lastMessage) {
+            message.title = chat.lastMessage;
+        }
 
         top.append(name, time);
         bottom.append(message);
+        if (chat.unread > 0) {
+            const badge = document.createElement("span");
+            badge.className = "chat-unread";
+            badge.textContent = chat.unread > 99 ? "99+" : String(chat.unread);
+            badge.title = "Непрочитанных сообщений: " + chat.unread;
+            badge.setAttribute("aria-label", badge.title);
+            bottom.append(badge);
+        }
         content.append(top, bottom);
 
         item.append(avatar, content);
@@ -192,6 +210,7 @@ export function renderChatList(
         });
 
         chatList.append(item);
+        if (focusedId === item.dataset.id) item.focus({ preventScroll: true });
     });
 
     // Заголовок результатов поиска.
