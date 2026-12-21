@@ -1,3 +1,4 @@
+
 import { openUserProfile } from "./profile.js";
 
 /* ==============================
@@ -93,6 +94,152 @@ export function openChat(chat) {
 }
 
 /* ==============================
+   ПОЛУЧЕНИЕ ДАТЫ СООБЩЕНИЯ
+============================== */
+
+function getMessageDate(message) {
+    if (!message.createdAt) return null;
+
+    const date = new Date(message.createdAt);
+
+    if (Number.isNaN(date.getTime())) {
+        return null;
+    }
+
+    return date;
+}
+
+/* ==============================
+   ФОРМАТИРОВАНИЕ ДАТЫ
+============================== */
+
+function getDateLabel(date) {
+    const now = new Date();
+
+    const today = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate()
+    );
+
+    const messageDay = new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+    );
+
+    const difference = Math.round(
+        (today.getTime() - messageDay.getTime())
+        / 86400000
+    );
+
+    if (difference === 0) return "Сегодня";
+    if (difference === 1) return "Вчера";
+
+    const options = {
+        day: "numeric",
+        month: "long"
+    };
+
+    if (date.getFullYear() !== now.getFullYear()) {
+        options.year = "numeric";
+    }
+
+    return new Intl.DateTimeFormat("ru-RU", options)
+        .format(date);
+}
+
+/* ==============================
+   ПЛАВАЮЩАЯ ДАТА
+============================== */
+
+function updateFloatingDate(messagesArea, messagesList) {
+    const floatingDate = messagesArea.querySelector(
+        ".floating-message-date"
+    );
+
+    if (!floatingDate) return;
+
+    const label = floatingDate.querySelector(
+        ".floating-message-date-label"
+    );
+
+    if (!label) return;
+
+    const areaRect = messagesArea.getBoundingClientRect();
+
+    const messages = messagesList.querySelectorAll(".message");
+
+    let visibleMessage = null;
+
+    for (const message of messages) {
+        const rect = message.getBoundingClientRect();
+
+        if (
+            rect.bottom > areaRect.top + 12
+            && rect.top < areaRect.bottom
+        ) {
+            visibleMessage = message;
+            break;
+        }
+    }
+
+    const dateLabel = visibleMessage?.dataset.dateLabel;
+
+    if (!dateLabel) {
+        floatingDate.hidden = true;
+        return;
+    }
+
+    label.textContent = dateLabel;
+    floatingDate.hidden = false;
+}
+
+/* ==============================
+   ИНИЦИАЛИЗАЦИЯ ПЛАВАЮЩЕЙ ДАТЫ
+============================== */
+
+function initFloatingDate(messagesArea, messagesList) {
+    let floatingDate = messagesArea.querySelector(
+        ".floating-message-date"
+    );
+
+    if (!floatingDate) {
+        floatingDate = document.createElement("div");
+
+        floatingDate.className = "floating-message-date";
+        floatingDate.hidden = true;
+
+        const label = document.createElement("span");
+
+        label.className = "floating-message-date-label";
+
+        floatingDate.append(label);
+
+        messagesArea.prepend(floatingDate);
+    }
+
+    if (messagesArea.dataset.dateListenerInitialized !== "true") {
+        let updateScheduled = false;
+
+        messagesArea.addEventListener("scroll", () => {
+            if (updateScheduled) return;
+
+            updateScheduled = true;
+
+            requestAnimationFrame(() => {
+                updateFloatingDate(messagesArea, messagesList);
+                updateScheduled = false;
+            });
+        }, { passive: true });
+
+        messagesArea.dataset.dateListenerInitialized = "true";
+    }
+
+    updateFloatingDate(messagesArea, messagesList);
+}
+
+/* ==============================
    СОЗДАНИЕ СООБЩЕНИЯ
 ============================== */
 
@@ -104,6 +251,12 @@ function createMessageElement(message, chat) {
         : "message";
 
     messageElement.dataset.messageId = String(message.id);
+
+    const date = getMessageDate(message);
+
+    if (date) {
+        messageElement.dataset.dateLabel = getDateLabel(date);
+    }
 
     if (message.author && !message.own) {
         const author = document.createElement("div");
@@ -190,12 +343,7 @@ export function renderMessages(chat, options = {}) {
 
     messagesList.replaceChildren(fragment);
 
-    /*
-       forceBottom:
-       true  — прокрутить вниз;
-       false — не прокручивать вниз;
-       undefined — сохранить прежнее поведение.
-    */
+    initFloatingDate(messagesArea, messagesList);
 
     const shouldScrollToBottom =
         options.forceBottom === true
@@ -210,5 +358,7 @@ export function renderMessages(chat, options = {}) {
         } else {
             messagesArea.scrollTop = previousScrollTop;
         }
+
+        updateFloatingDate(messagesArea, messagesList);
     });
 }

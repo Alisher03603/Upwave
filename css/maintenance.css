@@ -1,12 +1,407 @@
 
 /* ==============================
+   ОСНОВА ЭКРАНА
+============================== */
+
+.maintenance-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    padding: 35px 20px;
+
+    background: #0d161e;
+
+    color: #f1f5f7;
+    font-family: inherit;
+}
+
+.maintenance-screen[hidden] {
+    display: none !important;
+}
+
+body.maintenance-active {
+    overflow: hidden;
+}
+
+/* ==============================
+   ФОН
+============================== */
+
+.maintenance-background {
+    position: fixed;
+    inset: 0;
+
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.maintenance-background-glow {
+    position: absolute;
+
+    top: -280px;
+    left: 50%;
+
+    width: 650px;
+    height: 550px;
+
+    transform: translateX(-50%);
+
+    border-radius: 50%;
+
+    background: rgba(54, 197, 214, 0.07);
+
+    filter: blur(120px);
+}
+
+.maintenance-background-grid {
+    position: absolute;
+    inset: 0;
+
+    opacity: 0.09;
+
+    background-image:
+        linear-gradient(
+            rgba(145, 161, 171, 0.1) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            rgba(145, 161, 171, 0.1) 1px,
+            transparent 1px
+        );
+
+    background-size: 52px 52px;
+
+    mask-image: linear-gradient(
+        to bottom,
+        black,
+        transparent 85%
+    );
+}
+
+/* ==============================
+   ГЛАВНАЯ КАРТОЧКА
+============================== */
+
+.maintenance-card {
+    position: relative;
+    z-index: 1;
+
+    width: 100%;
+    max-width: 455px;
+
+    box-sizing: border-box;
+
+    padding: 27px 32px 22px;
+
+    border: 1px solid rgba(145, 161, 171, 0.13);
+    border-radius: 21px;
+
+    background: #141f28;
+
+    box-shadow:
+        0 25px 80px rgba(0, 0, 0, 0.35),
+        0 0 45px rgba(54, 197, 214, 0.025);
+
+    animation: maintenance-appear 0.45s ease both;
+}
+
+@keyframes maintenance-appear {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ==============================
+   ВЕРХНЯЯ ПАНЕЛЬ
+============================== */
+
+.maintenance-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+}
+
+.maintenance-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.maintenance-logo {
+    width: 34px;
+    height: 34px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid rgba(54, 197, 214, 0.22);
+    border-radius: 10px;
+
+    background: rgba(54, 197, 214, 0.09);
+}
+
+.maintenance-logo span {
+    color: #36c5d6;
+
+    font-size: 22px;
+    font-weight: 850;
+    letter-spacing: -2px;
+}
+
+.maintenance-brand-name {
+    color: #eaf3f6;
+
+    font-size: 13px;
+    font-weight: 850;
+    letter-spacing: 2px;
+}
+
+.maintenance-version {
+    color: #71838e;
+
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+}
+
+/* ==============================
+   ЛОГОТИП И АНИМАЦИЯ
+============================== */
+
+.maintenance-visual {
+    width: 120px;
+    height: 120px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    margin: 26px auto 20px;
+}
+
+.maintenance-loader {
+    position: relative;
+
+    width: 104px;
+    height: 104px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.maintenance-loader-ring {
+    position: absolute;
+    inset: 0;
+
+    border: 2px solid rgba(54, 197, 214, 0.13);
+    border-top-color: #36c5d6;
+
+    border-radius: 50%;
+
+    animation: maintenance-spin 5s linear infinite;
+}
+
+@keyframes maintenance-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.maintenance-loader-core {
+    width: 58px;
+    height: 58px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid rgba(54, 197, 214, 0.25);
+    border-radius: 17px;
+
+    background: #1b303a;
+
+    box-shadow: 0 0 25px rgba(54, 197, 214, 0.09);
+}
+
+.maintenance-loader-core span {
+    color: #36c5d6;
+
+    font-size: 35px;
+    font-weight: 850;
+    letter-spacing: -4px;
+}
+
+/* ==============================
+   ЗАГОЛОВОК
+============================== */
+
+.maintenance-heading {
+    text-align: center;
+}
+
+.maintenance-label {
+    display: block;
+
+    margin-bottom: 13px;
+
+    color: #36c5d6;
+
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+}
+
+.maintenance-heading h1 {
+    margin: 0;
+
+    color: #f1f5f7;
+
+    font-size: 35px;
+    font-weight: 800;
+    line-height: 1.16;
+    letter-spacing: -1.5px;
+}
+
+.maintenance-heading h1 span {
+    color: #36c5d6;
+}
+
+.maintenance-heading p {
+    max-width: 325px;
+
+    margin: 13px auto 0;
+
+    color: #91a1ab;
+
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+/* ==============================
+   СТАТУС
+============================== */
+
+.maintenance-progress {
+    margin-top: 23px;
+    padding: 13px 0;
+
+    border-top: 1px solid rgba(145, 161, 171, 0.12);
+    border-bottom: 1px solid rgba(145, 161, 171, 0.12);
+
+    text-align: center;
+}
+
+.maintenance-progress-text {
+    color: #91a1ab;
+
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* ==============================
+   ТАЙМЕР
+============================== */
+
+.maintenance-countdown-container {
+    margin-top: 18px;
+    padding: 20px 16px 16px;
+
+    border: 1px solid rgba(145, 161, 171, 0.12);
+    border-radius: 14px;
+
+    background: rgba(10, 19, 26, 0.38);
+
+    text-align: center;
+}
+
+.maintenance-countdown-label {
+    color: #82949e;
+
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: 1.3px;
+}
+
+.maintenance-countdown {
+    margin-top: 13px;
+
+    color: #f1f5f7;
+
+    font-family: "Courier New", monospace;
+    font-size: clamp(35px, 8vw, 42px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 2px;
+
+    font-variant-numeric: tabular-nums;
+}
+
+.maintenance-countdown-units {
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+
+    margin-top: 10px;
+
+    color: #647985;
+
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: 1.3px;
+}
+
+/* ==============================
+   ИНФОРМАЦИЯ
+============================== */
+
+.maintenance-note {
+    margin-top: 16px;
+
+    text-align: center;
+}
+
+.maintenance-note p {
+    margin: 0;
+
+    color: #82949e;
+
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+/* ==============================
    ПАНЕЛЬ АДМИНИСТРАТОРА
 ============================== */
 
 .maintenance-admin {
     width: 100%;
-    margin-top: 28px;
-    padding-top: 22px;
+
+    margin-top: 25px;
+    padding-top: 21px;
 
     border-top: 1px solid rgba(145, 161, 171, 0.12);
 
@@ -14,74 +409,64 @@
 }
 
 .maintenance-admin-heading {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
     margin-bottom: 17px;
 }
 
-.maintenance-admin-icon {
-    width: 38px;
-    height: 38px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    flex-shrink: 0;
-
-    border-radius: 12px;
-
-    background: rgba(54, 197, 214, 0.12);
-
-    color: #36c5d6;
-    font-size: 23px;
-}
-
-.maintenance-admin-heading h2 {
+.maintenance-admin-heading-text h2 {
     margin: 0 0 5px;
 
-    color: #f1f5f7;
+    color: #e7f0f3;
 
-    font-size: 14px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 750;
 }
 
-.maintenance-admin-heading p {
+.maintenance-admin-heading-text p {
     margin: 0;
+
+    color: #82949e;
+
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.maintenance-admin-label {
+    display: block;
+
+    margin-bottom: 8px;
 
     color: #91a1ab;
 
-    font-size: 11px;
-    line-height: 1.5;
+    font-size: 10px;
+    font-weight: 650;
 }
 
 .maintenance-admin-input {
     width: 100%;
-    height: 48px;
+    height: 46px;
 
     box-sizing: border-box;
 
     border: 1px solid rgba(145, 161, 171, 0.2);
-    border-radius: 11px;
+    border-radius: 10px;
 
     outline: none;
 
-    background: rgba(16, 24, 32, 0.65);
+    background: rgba(10, 19, 26, 0.55);
 
     color: #36c5d6;
 
     font-family: inherit;
-    font-size: 22px;
-    font-weight: 700;
+    font-size: 21px;
+    font-weight: 750;
     letter-spacing: 12px;
 
     text-align: center;
 
     transition:
         border-color 0.2s,
-        box-shadow 0.2s;
+        box-shadow 0.2s,
+        background 0.2s;
 }
 
 .maintenance-admin-input::placeholder {
@@ -92,18 +477,20 @@
 .maintenance-admin-input:focus {
     border-color: #36c5d6;
 
+    background: rgba(10, 19, 26, 0.8);
+
     box-shadow:
-        0 0 0 3px rgba(54, 197, 214, 0.1);
+        0 0 0 3px rgba(54, 197, 214, 0.09);
 }
 
 .maintenance-admin-message {
-    min-height: 17px;
+    min-height: 16px;
 
     margin: 10px 0 8px;
 
     color: #ff8585;
 
-    font-size: 11px;
+    font-size: 10px;
     line-height: 1.5;
 
     text-align: center;
@@ -115,43 +502,174 @@
 
 .maintenance-admin-button {
     width: 100%;
-    min-height: 45px;
+    min-height: 44px;
 
-    border: none;
-    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
-    background: #36c5d6;
+    border: 1px solid rgba(54, 197, 214, 0.25);
+    border-radius: 10px;
 
-    color: #101820;
+    background: rgba(54, 197, 214, 0.11);
+
+    color: #36c5d6;
 
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 750;
 
     cursor: pointer;
 
     transition:
         background 0.2s,
+        border-color 0.2s,
         transform 0.2s,
         opacity 0.2s;
 }
 
 .maintenance-admin-button:hover:not(:disabled) {
-    background: #28aabb;
+    background: rgba(54, 197, 214, 0.19);
+    border-color: rgba(54, 197, 214, 0.45);
 }
 
 .maintenance-admin-button:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.985);
 }
 
 .maintenance-admin-button:disabled {
-    opacity: 0.6;
+    opacity: 0.55;
     cursor: wait;
 }
 
-@media (max-width: 480px) {
+/* ==============================
+   НИЖНЯЯ ПОДПИСЬ
+============================== */
+
+.maintenance-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+
+    margin-top: 22px;
+
+    color: #566b77;
+
+    font-size: 8px;
+    font-weight: 750;
+    letter-spacing: 2px;
+}
+
+.maintenance-footer-line {
+    width: 32px;
+    height: 1px;
+
+    background: rgba(145, 161, 171, 0.15);
+}
+
+/* ==============================
+   АДАПТИВНОСТЬ
+============================== */
+
+@media (max-width: 600px) {
+    .maintenance-screen {
+        align-items: flex-start;
+        padding: 16px 12px;
+    }
+
+    .maintenance-card {
+        max-width: 430px;
+
+        margin: auto 0;
+
+        padding: 22px 20px 19px;
+
+        border-radius: 18px;
+    }
+
+    .maintenance-visual {
+        width: 108px;
+        height: 108px;
+
+        margin: 21px auto 17px;
+    }
+
+    .maintenance-loader {
+        width: 94px;
+        height: 94px;
+    }
+
+    .maintenance-heading h1 {
+        font-size: 31px;
+    }
+
+    .maintenance-heading p {
+        font-size: 11px;
+    }
+
+    .maintenance-countdown-container {
+        padding: 18px 10px 14px;
+    }
+
+    .maintenance-countdown {
+        font-size: clamp(32px, 9vw, 39px);
+    }
+
+    .maintenance-countdown-units {
+        gap: 24px;
+    }
+
     .maintenance-admin {
-        margin-top: 23px;
+        margin-top: 22px;
         padding-top: 19px;
+    }
+}
+
+@media (max-width: 360px) {
+    .maintenance-screen {
+        padding: 10px;
+    }
+
+    .maintenance-card {
+        padding: 19px 15px 17px;
+    }
+
+    .maintenance-version {
+        font-size: 8px;
+        letter-spacing: 0.7px;
+    }
+
+    .maintenance-heading h1 {
+        font-size: 28px;
+    }
+
+    .maintenance-countdown {
+        font-size: 30px;
+        letter-spacing: 1px;
+    }
+
+    .maintenance-countdown-units {
+        gap: 18px;
+        font-size: 7px;
+    }
+
+    .maintenance-progress-text {
+        font-size: 10px;
+    }
+}
+
+/* ==============================
+   УМЕНЬШЕНИЕ АНИМАЦИЙ
+============================== */
+
+@media (prefers-reduced-motion: reduce) {
+    .maintenance-card,
+    .maintenance-loader-ring {
+        animation: none !important;
+    }
+
+    .maintenance-admin-button {
+        transition: none !important;
     }
 }

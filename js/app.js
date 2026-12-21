@@ -23,6 +23,8 @@ import {
     sendChatMessage
 } from "./services/chatService.js";
 
+import { subscribeToMessages } from "./services/realtimeService.js";
+
 import { initAuth } from "./auth.js";
 
 import {
@@ -47,7 +49,6 @@ let connectionScreen = null;
 let sessionCheckPromise = null;
 
 // Состояние административного доступа к Upwave.
-// Действует только в текущей вкладке до её перезагрузки.
 let maintenanceAdminUnlocked = false;
 
 // Состояние главного поиска.
@@ -55,6 +56,9 @@ let displayedChats = [];
 let displayedSearchMessages = [];
 
 const MESSAGE_CACHE_TIME = 15000;
+
+// Realtime.
+let stopRealtimeMessages = null;
 
 /* ==============================
    ПРОВЕРКА СЕТЕВЫХ ОШИБОК
@@ -303,8 +307,6 @@ function hideConnectionScreen() {
 
 async function checkMaintenanceAccess(authUser = null) {
 
-    // Администратор уже прошёл проверку кода
-    // в текущей вкладке — повторно не блокируем его.
     if (maintenanceAdminUnlocked) {
         hideMaintenanceScreen();
         return false;
@@ -329,12 +331,10 @@ async function checkMaintenanceAccess(authUser = null) {
         showMaintenanceScreen(
             status.endsAt,
 
-            // Автоматическое завершение обслуживания.
             () => {
                 checkSession();
             },
 
-            // Успешная проверка административного кода.
             () => {
                 maintenanceAdminUnlocked = true;
                 checkSession();
@@ -349,6 +349,143 @@ async function checkMaintenanceAccess(authUser = null) {
     hideMaintenanceScreen();
 
     return false;
+}
+
+/* ==============================
+   REALTIME — ОСТАНОВКА ПОДПИСКИ
+============================== */
+
+function stopRealtimeSubscription() {
+    if (!stopRealtimeMessages) return;
+
+    stopRealtimeMessages();
+    stopRealtimeMessages = null;
+}
+
+/* ==============================
+   REALTIME — НОВЫЕ СООБЩЕНИЯ
+============================== */
+
+function startRealtimeMessages() {
+    stopRealtimeSubscription();
+
+    stopRealtimeMessages = subscribeToMessages(
+        message => {
+            if (!currentUser || !message) return;
+
+            const chat = userChats.find(
+                item => String(item.id) === String(message.chat_id)
+            );
+
+            // Обрабатываем только чаты текущего пользователя.
+            if (!chat) return;
+
+            const senderId = message.sender_id;
+            const isOwn = String(senderId) === String(currentUser.id);
+
+            const member = chat.members?.find(
+                item => String(item.id) === String(senderId)
+            );
+
+            const author = isOwn
+                ? (
+                    currentUser.displayName
+                    || currentUser.username
+                    || "Пользователь"
+                )
+                : (
+                    member?.display_name
+                    || member?.username
+                    || chat.name
+                    || "Пользователь"
+                );
+
+            const createdAt = message.created_at;
+
+            const formattedTime = new Date(
+                createdAt
+            ).toLocaleTimeString("ru-RU", {
+                hour: "2-digit",
+                minute: "2-digit"
+            });
+
+            const newMessage = {
+                id: message.id,
+                author,
+                text: message.content,
+                time: formattedTime,
+                own: isOwn,
+                senderId,
+                createdAt
+            };
+
+            if (!Array.isArray(chat.messages)) {
+                chat.messages = [];
+            }
+
+            // Защита от дубликатов.
+            const existingIndex = chat.messages.findIndex(
+                item => String(item.id) === String(message.id)
+            );
+
+            if (existingIndex !== -1) return;
+
+            const hasLoadedMessages =
+                typeof chat.messagesLoadedAt === "number";
+
+            if (hasLoadedMessages) {
+                // Если собственное сообщение уже отображается
+                // как отправляющееся, заменяем его.
+                const pendingIndex = chat.messages.findIndex(
+                    item =>
+                        item.pending
+                        && String(item.senderId) === String(senderId)
+                        && item.text === message.content
+                );
+
+                if (pendingIndex !== -1) {
+                    chat.messages[pendingIndex] = newMessage;
+                } else {
+                    chat.messages.push(newMessage);
+                }
+
+                chat.messagesLoadedAt = Date.now();
+            }
+
+            // Обновляем последнее сообщение.
+            chat.lastMessage = message.content;
+            chat.time = formattedTime;
+            chat.lastMessageAt = createdAt;
+
+            // Перемещаем чат вверх по времени последнего сообщения.
+            userChats.sort((a, b) => {
+                const dateA = new Date(
+                    a.lastMessageAt || a.created_at || 0
+                ).getTime();
+
+                const dateB = new Date(
+                    b.lastMessageAt || b.created_at || 0
+                ).getTime();
+
+                return dateB - dateA;
+            });
+
+            // Если чат открыт — отображаем новое сообщение.
+            if (
+                activeChat
+                && String(activeChat.id) === String(chat.id)
+                && hasLoadedMessages
+            ) {
+                renderMessages(chat);
+            }
+
+            updateChatList();
+        },
+
+        status => {
+            console.log("Upwave Realtime:", status);
+        }
+    );
 }
 
 /* ==============================
@@ -370,6 +507,7 @@ async function showMessenger(authUser) {
         );
 
         if (maintenanceActive) {
+            stopRealtimeSubscription();
             return;
         }
     } catch (error) {
@@ -482,6 +620,9 @@ async function showMessenger(authUser) {
     } else {
         updateChatList(userChats, []);
     }
+
+    // Запускаем подписку после загрузки чатов.
+    startRealtimeMessages();
 }
 
 /* ==============================
@@ -626,11 +767,33 @@ async function selectChat(chat, targetMessageId = null) {
             return;
         }
 
-        chat.messages = messages;
+        // Не теряем сообщения, пришедшие через Realtime
+        // во время загрузки истории.
+        const realtimeMessages = chat.messages || [];
+
+        const mergedMessages = [
+            ...messages
+        ];
+
+        realtimeMessages.forEach(realtimeMessage => {
+            const exists = mergedMessages.some(
+                item => String(item.id) === String(realtimeMessage.id)
+            );
+
+            if (!exists) {
+                mergedMessages.push(realtimeMessage);
+            }
+        });
+
+        mergedMessages.sort((a, b) =>
+            new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
+        );
+
+        chat.messages = mergedMessages;
         chat.messagesLoadedAt = Date.now();
 
-        if (messages.length > 0) {
-            const lastMessage = messages[messages.length - 1];
+        if (mergedMessages.length > 0) {
+            const lastMessage = mergedMessages[mergedMessages.length - 1];
 
             chat.lastMessage = lastMessage.text;
             chat.time = lastMessage.time;
@@ -881,6 +1044,7 @@ function initMessages() {
 
             selectedChat.lastMessage = savedMessage.text;
             selectedChat.time = savedMessage.time;
+            selectedChat.lastMessageAt = savedMessage.createdAt;
 
             if (activeChat?.id === selectedChat.id) {
                 renderMessages(selectedChat, {
@@ -1036,6 +1200,8 @@ async function checkSession() {
             }
 
             if (!data.session) {
+                stopRealtimeSubscription();
+
                 try {
                     const maintenanceActive = await checkMaintenanceAccess();
 
@@ -1107,6 +1273,26 @@ window.addEventListener("offline", () => {
         showConnectionScreen(
             "Подключение к интернету отсутствует. Вход и регистрация временно недоступны."
         );
+    }
+});
+
+/* ==============================
+   ОТКЛЮЧЕНИЕ REALTIME ПРИ ВЫХОДЕ
+============================== */
+
+supabase.auth.onAuthStateChange(event => {
+    if (event === "SIGNED_OUT") {
+        stopRealtimeSubscription();
+
+        activeChat = null;
+        currentUser = null;
+        userChats = [];
+
+        displayedChats = [];
+        displayedSearchMessages = [];
+
+        appInitialized = false;
+        chatLoadRequest++;
     }
 });
 

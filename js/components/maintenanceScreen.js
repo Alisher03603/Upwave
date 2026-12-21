@@ -25,37 +25,67 @@ function createMaintenanceScreen() {
     maintenanceScreen.hidden = true;
 
     maintenanceScreen.innerHTML = `
-        <div class="maintenance-card">
+        <div class="maintenance-background">
+            <div class="maintenance-background-glow"></div>
+            <div class="maintenance-background-grid"></div>
+        </div>
 
-            <div class="maintenance-logo">
-                <span>U</span>
+        <main class="maintenance-card">
+
+            <header class="maintenance-topbar">
+                <div class="maintenance-brand">
+                    <div class="maintenance-logo">
+                        <span>U</span>
+                    </div>
+
+                    <span class="maintenance-brand-name">
+                        UPWAVE
+                    </span>
+                </div>
+
+                <span class="maintenance-version">
+                    SYSTEM UPDATE
+                </span>
+            </header>
+
+            <div class="maintenance-visual">
+                <div class="maintenance-loader">
+                    <div class="maintenance-loader-ring"></div>
+
+                    <div class="maintenance-loader-core">
+                        <span>U</span>
+                    </div>
+                </div>
             </div>
 
-            <div class="maintenance-loader">
-                <div class="maintenance-loader-ring"></div>
-                <div class="maintenance-loader-core"></div>
-            </div>
+            <section class="maintenance-heading">
 
-            <div class="maintenance-heading">
-                <span class="maintenance-label">UPWAVE</span>
+                <span class="maintenance-label">
+                    ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ
+                </span>
 
-                <h1>Технические работы</h1>
+                <h1>
+                    Мы скоро<br>
+                    <span>вернёмся.</span>
+                </h1>
 
                 <p>
-                    Мы проводим техническое обслуживание,
-                    чтобы сделать Upwave ещё лучше.
+                    Сейчас Upwave проходит техническое обслуживание.
+                    Мы работаем над улучшением сервиса.
                 </p>
-            </div>
+
+            </section>
 
             <div class="maintenance-progress">
-                <div class="maintenance-progress-dot"></div>
-                <span>Работы уже выполняются</span>
+                <span class="maintenance-progress-text">
+                    Выполняется техническое обслуживание
+                </span>
             </div>
 
-            <div class="maintenance-countdown-container">
+            <section class="maintenance-countdown-container">
 
                 <span class="maintenance-countdown-label">
-                    Ожидаемое завершение через
+                    ПРЕДПОЛАГАЕМОЕ ЗАВЕРШЕНИЕ
                 </span>
 
                 <div
@@ -66,28 +96,38 @@ function createMaintenanceScreen() {
                     00:00:00
                 </div>
 
-                <span class="maintenance-countdown-caption">
-                    Часы : минуты : секунды
-                </span>
+                <div class="maintenance-countdown-units">
+                    <span>ЧАСЫ</span>
+                    <span>МИНУТЫ</span>
+                    <span>СЕКУНДЫ</span>
+                </div>
 
-            </div>
+            </section>
 
-            <div class="maintenance-footer">
-                Спасибо за терпение
+            <div class="maintenance-note">
+                <p>
+                    Мы скоро вернёмся. Спасибо за терпение.
+                </p>
             </div>
 
             <form class="maintenance-admin" id="maintenanceAdminForm">
 
                 <div class="maintenance-admin-heading">
-                    <span class="maintenance-admin-icon">⌑</span>
+                    <div class="maintenance-admin-heading-text">
+                        <h2>Доступ администратора</h2>
 
-                    <div>
-                        <h2>Ты администратор?</h2>
                         <p>
-                            Введи четырёхзначный код для доступа.
+                            Вход для управления обслуживанием
                         </p>
                     </div>
                 </div>
+
+                <label
+                    class="maintenance-admin-label"
+                    for="maintenanceAdminCode"
+                >
+                    Четырёхзначный код
+                </label>
 
                 <input
                     class="maintenance-admin-input"
@@ -113,12 +153,18 @@ function createMaintenanceScreen() {
                     id="maintenanceAdminButton"
                     type="submit"
                 >
-                    Разблокировать доступ
+                    <span>Разблокировать доступ</span>
                 </button>
 
             </form>
 
-        </div>
+            <footer class="maintenance-footer">
+                <span class="maintenance-footer-line"></span>
+                <span>UPWAVE © 2026</span>
+                <span class="maintenance-footer-line"></span>
+            </footer>
+
+        </main>
     `;
 
     document.body.appendChild(maintenanceScreen);
@@ -144,6 +190,8 @@ function initAdminUnlock() {
     const button = document.getElementById(
         "maintenanceAdminButton"
     );
+
+    const buttonText = button.querySelector("span");
 
     const message = document.getElementById(
         "maintenanceAdminMessage"
@@ -173,7 +221,7 @@ function initAdminUnlock() {
         unlockInProgress = true;
 
         button.disabled = true;
-        button.textContent = "Проверка кода...";
+        buttonText.textContent = "Проверка кода...";
 
         message.textContent = "";
         message.classList.remove("success");
@@ -209,7 +257,7 @@ function initAdminUnlock() {
             unlockInProgress = false;
 
             button.disabled = false;
-            button.textContent = "Разблокировать доступ";
+            buttonText.textContent = "Разблокировать доступ";
         }
     });
 }
@@ -270,6 +318,8 @@ export function showMaintenanceScreen(
         "maintenanceAdminButton"
     );
 
+    const buttonText = button.querySelector("span");
+
     const message = document.getElementById(
         "maintenanceAdminMessage"
     );
@@ -279,7 +329,7 @@ export function showMaintenanceScreen(
     );
 
     button.disabled = false;
-    button.textContent = "Разблокировать доступ";
+    buttonText.textContent = "Разблокировать доступ";
 
     message.textContent = "";
     message.classList.remove("success");

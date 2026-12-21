@@ -4,6 +4,7 @@
 ============================== */
 
 .messages-area {
+    position: relative;
     flex: 1;
     min-height: 0;
     width: 100%;
@@ -25,6 +26,52 @@
     width: 100%;
     min-height: 100%;
     margin: 0;
+}
+
+/* ==============================
+   ЕДИНСТВЕННАЯ ПЛАВАЮЩАЯ ДАТА
+============================== */
+
+.floating-message-date {
+    position: sticky;
+    top: 8px;
+    z-index: 10;
+
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+
+    width: 100%;
+    height: 0;
+
+    pointer-events: none;
+}
+
+.floating-message-date[hidden] {
+    display: none;
+}
+
+.floating-message-date-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 7px 14px;
+
+    border: 1px solid var(--border);
+    border-radius: 20px;
+
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    color: var(--text);
+
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.10);
 }
 
 /* ==============================
@@ -151,9 +198,20 @@
         padding: 10px 13px;
         font-size: 14px;
     }
+
+    .floating-message-date {
+        top: 6px;
+    }
+
+    .floating-message-date-label {
+        padding: 6px 12px;
+        font-size: 10px;
+    }
 }
 
-/* УМЕНЬШЕНИЕ АНИМАЦИИ */
+/* ==============================
+   УМЕНЬШЕНИЕ АНИМАЦИИ
+============================== */
 
 @media (prefers-reduced-motion: reduce) {
     .message {
