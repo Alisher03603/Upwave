@@ -4,13 +4,19 @@ import { initMenu } from "./components/menu.js";
 import { initNewChat } from "./components/newChat.js";
 import { initInviteManager } from "./components/inviteManager.js";
 
-import { openChat, renderMessages } from "./pages/chat.js";
+import {
+    openChat,
+    renderMessages,
+    scrollMessagesToBottom
+} from "./pages/chat.js";
+
 import { setProfileUser } from "./pages/profile.js";
 
 import { initTheme } from "./theme.js";
 import { initNavigation } from "./navigation.js";
 
 import { supabase } from "./services/supabase.js";
+
 import {
     loadUserChats,
     loadChatMessages,
@@ -18,6 +24,15 @@ import {
 } from "./services/chatService.js";
 
 import { initAuth } from "./auth.js";
+
+import {
+    getMaintenanceStatus
+} from "./services/maintenanceService.js";
+
+import {
+    showMaintenanceScreen,
+    hideMaintenanceScreen
+} from "./components/maintenanceScreen.js";
 
 let activeChat = null;
 let currentUser = null;
@@ -28,14 +43,331 @@ let chatLoadRequest = 0;
 let mobileHistoryActive = false;
 let ignoreNextPopState = false;
 
+let connectionScreen = null;
+let sessionCheckPromise = null;
+
+// Состояние главного поиска.
+let displayedChats = [];
+let displayedSearchMessages = [];
+
 const MESSAGE_CACHE_TIME = 15000;
+
+/* ==============================
+   ПРОВЕРКА СЕТЕВЫХ ОШИБОК
+============================== */
+
+function isNetworkError(error) {
+    if (!navigator.onLine) return true;
+
+    const message = String(
+        error?.message || error || ""
+    ).toLowerCase();
+
+    return (
+        error?.name === "TypeError" ||
+        message.includes("failed to fetch") ||
+        message.includes("fetch failed") ||
+        message.includes("networkerror") ||
+        message.includes("network request failed") ||
+        message.includes("load failed") ||
+        message.includes("connection refused") ||
+        message.includes("internet disconnected") ||
+        message.includes("offline")
+    );
+}
+
+/* ==============================
+   ЭКРАН ОТСУТСТВИЯ СОЕДИНЕНИЯ
+============================== */
+
+function createConnectionScreen() {
+    if (connectionScreen) return connectionScreen;
+
+    const style = document.createElement("style");
+
+    style.textContent = `
+        .connection-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: var(--bg-color, #101820);
+            color: var(--text-color, #f1f5f7);
+            font-family: inherit;
+        }
+
+        .connection-card {
+            width: 100%;
+            max-width: 380px;
+            padding: 32px 24px;
+            border-radius: 16px;
+            text-align: center;
+            background: var(--surface-color, #1b2933);
+            border: 1px solid var(--border-color, #293944);
+        }
+
+        .connection-icon {
+            width: 58px;
+            height: 58px;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 18px;
+            background: rgba(54, 197, 214, 0.12);
+            color: #36c5d6;
+        }
+
+        .connection-icon svg {
+            width: 29px;
+            height: 29px;
+        }
+
+        .connection-card h2 {
+            margin: 0 0 10px;
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .connection-card p {
+            margin: 0;
+            color: var(--secondary-text, #91a1ab);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .connection-retry {
+            width: 100%;
+            min-height: 46px;
+            margin-top: 24px;
+            border: none;
+            border-radius: 10px;
+            background: #36c5d6;
+            color: #101820;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, opacity 0.2s;
+        }
+
+        .connection-retry:hover {
+            background: #28aabb;
+        }
+
+        .connection-retry:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .connection-status {
+            min-height: 20px;
+            margin-top: 14px !important;
+            font-size: 12px !important;
+        }
+
+        .connection-screen[hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 480px) {
+            .connection-card {
+                padding: 28px 20px;
+            }
+        }
+    `;
+
+    document.head.appendChild(style);
+
+    connectionScreen = document.createElement("section");
+    connectionScreen.className = "connection-screen";
+    connectionScreen.id = "connectionScreen";
+    connectionScreen.hidden = true;
+
+    connectionScreen.innerHTML = `
+        <div class="connection-card">
+
+            <div class="connection-icon">
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <path d="M2 8.5a15 15 0 0 1 20 0"/>
+                    <path d="M5 12a10 10 0 0 1 14 0"/>
+                    <path d="M8.5 15.5a5 5 0 0 1 7 0"/>
+                    <path d="M12 20h.01"/>
+                    <path d="m3 3 18 18"/>
+                </svg>
+            </div>
+
+            <h2>Нет подключения</h2>
+
+            <p id="connectionDescription">
+                Не удалось подключиться к серверам Upwave.
+                Проверь интернет-соединение и попробуй снова.
+            </p>
+
+            <button
+                class="connection-retry"
+                id="connectionRetryButton"
+                type="button"
+            >
+                Повторить попытку
+            </button>
+
+            <p
+                class="connection-status"
+                id="connectionStatus"
+                aria-live="polite"
+            ></p>
+
+        </div>
+    `;
+
+    document.body.appendChild(connectionScreen);
+
+    document
+        .getElementById("connectionRetryButton")
+        .addEventListener("click", async () => {
+            await checkSession();
+        });
+
+    return connectionScreen;
+}
+
+/* ==============================
+   УПРАВЛЕНИЕ ЭКРАНАМИ
+============================== */
+
+function showConnectionScreen(message) {
+    const authScreen = document.getElementById("authScreen");
+    const app = document.getElementById("app");
+
+    const screen = createConnectionScreen();
+
+    authScreen.hidden = true;
+    authScreen.style.display = "none";
+
+    app.hidden = true;
+    app.style.display = "none";
+
+    screen.hidden = false;
+    screen.style.display = "flex";
+
+    document.getElementById("connectionDescription").textContent =
+        message || "Не удалось подключиться к серверам Upwave. Проверь интернет-соединение и попробуй снова.";
+
+    document.getElementById("connectionStatus").textContent = "";
+
+    document.body.classList.add("app-ready");
+}
+
+function showAuthScreen() {
+    const authScreen = document.getElementById("authScreen");
+    const app = document.getElementById("app");
+
+    authScreen.hidden = false;
+    authScreen.style.display = "";
+
+    app.hidden = true;
+    app.style.display = "none";
+
+    if (connectionScreen) {
+        connectionScreen.hidden = true;
+        connectionScreen.style.display = "none";
+    }
+
+    document.body.classList.add("app-ready");
+}
+
+function hideConnectionScreen() {
+    if (!connectionScreen) return;
+
+    connectionScreen.hidden = true;
+    connectionScreen.style.display = "none";
+}
+
+/* ==============================
+   ПРОВЕРКА РЕЖИМА ОБСЛУЖИВАНИЯ
+============================== */
+
+async function checkMaintenanceAccess(authUser = null) {
+    const status = await getMaintenanceStatus(
+        authUser?.id || null
+    );
+
+    if (status.active) {
+        // Скрываем остальные экраны.
+        const authScreen = document.getElementById("authScreen");
+        const app = document.getElementById("app");
+
+        authScreen.hidden = true;
+        authScreen.style.display = "none";
+
+        app.hidden = true;
+        app.style.display = "none";
+
+        hideConnectionScreen();
+
+        // Показываем экран обслуживания.
+        showMaintenanceScreen(
+            status.endsAt,
+            () => {
+                checkSession();
+            }
+        );
+
+        document.body.classList.add("app-ready");
+
+        return true;
+    }
+
+    hideMaintenanceScreen();
+
+    return false;
+}
 
 /* ==============================
    ПОКАЗ ПРИЛОЖЕНИЯ
 ============================== */
 
 async function showMessenger(authUser) {
-    // Загружаем профиль и чаты одновременно.
+    if (!navigator.onLine) {
+        showConnectionScreen(
+            "Нет подключения к интернету. Твоя сохранённая авторизация не сброшена. Подключись к сети и повтори попытку."
+        );
+
+        return;
+    }
+
+    // Проверяем обслуживание до загрузки профиля и чатов.
+    try {
+        const maintenanceActive = await checkMaintenanceAccess(
+            authUser
+        );
+
+        if (maintenanceActive) {
+            return;
+        }
+    } catch (error) {
+        console.error(
+            "Ошибка проверки технического обслуживания:",
+            error
+        );
+
+        showConnectionScreen(
+            "Не удалось проверить состояние серверов Upwave. Попробуй повторить попытку."
+        );
+
+        return;
+    }
+
     const [profileResult, chatsResult] = await Promise.allSettled([
         supabase
             .from("profiles")
@@ -50,15 +382,26 @@ async function showMessenger(authUser) {
         ? profileResult.value
         : null;
 
-    if (!profileResponse || profileResponse.error || !profileResponse.data) {
-        console.error(
-            "Ошибка загрузки профиля:",
-            profileResponse?.error || profileResult.reason
+    if (!navigator.onLine) {
+        showConnectionScreen(
+            "Соединение с интернетом было потеряно во время загрузки Upwave. Восстанови подключение и повтори попытку."
         );
 
-        document.getElementById("authScreen").hidden = false;
-        document.getElementById("app").hidden = true;
-        document.body.classList.add("app-ready");
+        return;
+    }
+
+    if (!profileResponse || profileResponse.error || !profileResponse.data) {
+        const profileError = profileResponse?.error
+            || profileResult.reason;
+
+        console.error(
+            "Ошибка загрузки профиля:",
+            profileError
+        );
+
+        showConnectionScreen(
+            "Не удалось загрузить профиль. Возможно, сервер временно недоступен. Попробуй подключиться снова."
+        );
 
         return;
     }
@@ -75,26 +418,53 @@ async function showMessenger(authUser) {
         role: profile.role
     };
 
+    console.log("OWN PROFILE FROM DATABASE:", {
+        id: currentUser.id,
+        username: currentUser.username,
+        displayName: currentUser.displayName,
+        authUserId: authUser.id
+    });
+
     setProfileUser(currentUser);
 
-    document.getElementById("authScreen").hidden = true;
-    document.getElementById("app").hidden = false;
-
-    // Если загрузка чатов не удалась,
-    // приложение всё равно открывается.
     if (chatsResult.status === "fulfilled") {
         userChats = chatsResult.value;
     } else {
-        console.error("Ошибка загрузки чатов:", chatsResult.reason);
+        console.error(
+            "Ошибка загрузки чатов:",
+            chatsResult.reason
+        );
+
         userChats = [];
     }
 
-    // Показываем интерфейс без дополнительного ожидания.
+    // При загрузке нового пользователя сбрасываем старое состояние поиска.
+    displayedChats = userChats;
+    displayedSearchMessages = [];
+
+    if (!navigator.onLine) {
+        showConnectionScreen(
+            "Соединение с интернетом было потеряно. Восстанови его, чтобы продолжить работу с Upwave."
+        );
+
+        return;
+    }
+
+    hideConnectionScreen();
+
+    document.getElementById("authScreen").hidden = true;
+    document.getElementById("authScreen").style.display = "none";
+
+    document.getElementById("app").hidden = false;
+    document.getElementById("app").style.display = "";
+
     document.body.classList.add("app-ready");
 
     if (!appInitialized) {
         appInitialized = true;
         initApp();
+    } else {
+        updateChatList(userChats, []);
     }
 }
 
@@ -150,6 +520,9 @@ function closeChat(updateHistory = true) {
     document.getElementById("messageInput").disabled = true;
     document.querySelector(".send-button").disabled = true;
 
+    // Восстанавливаем список с сохранёнными результатами поиска.
+    updateChatList();
+
     if (updateHistory && isMobileView()) {
         if (mobileHistoryActive) {
             ignoreNextPopState = true;
@@ -162,7 +535,7 @@ function closeChat(updateHistory = true) {
    ВЫБОР ЧАТА
 ============================== */
 
-async function selectChat(chat) {
+async function selectChat(chat, targetMessageId = null) {
     if (!chat) return;
 
     const wasChatOpen = Boolean(activeChat);
@@ -178,15 +551,21 @@ async function selectChat(chat) {
         );
     });
 
-    const messagesArea = document.getElementById("messagesArea");
     const input = document.getElementById("messageInput");
     const sendButton = document.querySelector(".send-button");
 
-    const hasCache = Array.isArray(chat.messages)
-        && chat.messagesLoadedAt;
+    const hasCache =
+        Array.isArray(chat.messages)
+        && typeof chat.messagesLoadedAt === "number";
 
     const cacheIsFresh = hasCache
         && Date.now() - chat.messagesLoadedAt < MESSAGE_CACHE_TIME;
+
+    const targetInCache = targetMessageId
+        && hasCache
+        && chat.messages.some(
+            message => String(message.id) === String(targetMessageId)
+        );
 
     openChat(chat);
 
@@ -196,19 +575,28 @@ async function selectChat(chat) {
         history.pushState({ upwaveChat: true }, "");
     }
 
-    // Свежая история уже находится в памяти.
-    if (cacheIsFresh) {
+    if (
+        cacheIsFresh
+        || (targetMessageId && targetInCache)
+    ) {
+        renderMessages(chat, {
+            forceBottom: !targetMessageId
+        });
+
         input.disabled = false;
         sendButton.disabled = false;
 
-        messagesArea.scrollTop = messagesArea.scrollHeight;
+        if (targetMessageId) {
+            scrollToSearchMessage(targetMessageId);
+        } else {
+            scrollMessagesToBottom();
+        }
+
         return;
     }
 
-    // При устаревшем кэше сразу показываем старую историю,
-    // а затем обновляем её с сервера.
-    input.disabled = !hasCache;
-    sendButton.disabled = !hasCache;
+    input.disabled = true;
+    sendButton.disabled = true;
 
     try {
         const messages = await loadChatMessages(
@@ -217,8 +605,8 @@ async function selectChat(chat) {
         );
 
         if (
-            requestId !== chatLoadRequest ||
-            activeChat?.id !== chat.id
+            requestId !== chatLoadRequest
+            || String(activeChat?.id) !== String(chat.id)
         ) {
             return;
         }
@@ -233,16 +621,26 @@ async function selectChat(chat) {
             chat.time = lastMessage.time;
         }
 
-        renderMessages(chat);
+        renderMessages(chat, {
+            forceBottom: !targetMessageId
+        });
 
-        messagesArea.scrollTop = messagesArea.scrollHeight;
+        if (targetMessageId) {
+            scrollToSearchMessage(targetMessageId);
+        } else {
+            scrollMessagesToBottom();
+        }
+
+        // Важно: updateChatList теперь сохраняет активный поиск.
+        updateChatList();
 
     } catch (error) {
         console.error(error);
 
         if (requestId === chatLoadRequest) {
-            if (!hasCache) {
-                const messagesList = document.getElementById("messagesList");
+            const messagesList = document.getElementById("messagesList");
+
+            if (messagesList) {
                 messagesList.textContent =
                     "Не удалось загрузить сообщения.";
             }
@@ -250,8 +648,8 @@ async function selectChat(chat) {
 
     } finally {
         if (
-            requestId === chatLoadRequest &&
-            activeChat?.id === chat.id
+            requestId === chatLoadRequest
+            && String(activeChat?.id) === String(chat.id)
         ) {
             input.disabled = false;
             sendButton.disabled = false;
@@ -260,14 +658,110 @@ async function selectChat(chat) {
 }
 
 /* ==============================
-   СПИСОК ЧАТОВ
+   ПЕРЕХОД К НАЙДЕННОМУ СООБЩЕНИЮ
 ============================== */
 
-function updateChatList(filteredChats = userChats) {
-    renderChatList(filteredChats, selectChat);
+function scrollToSearchMessage(messageId) {
+    requestAnimationFrame(() => {
+        const messagesArea = document.getElementById("messagesArea");
 
-    document.getElementById("chatCount").textContent =
-        filteredChats.length;
+        if (!messagesArea) return;
+
+        const target = document.querySelector(
+            `#messagesList [data-message-id="${CSS.escape(String(messageId))}"]`
+        );
+
+        if (!target) {
+            console.warn(
+                "Найденное сообщение не отображается в чате:",
+                messageId
+            );
+
+            return;
+        }
+
+        const areaRect = messagesArea.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+
+        const targetPosition =
+            messagesArea.scrollTop
+            + targetRect.top
+            - areaRect.top
+            - (messagesArea.clientHeight - targetRect.height) / 2;
+
+        messagesArea.scrollTo({
+            top: Math.max(0, targetPosition),
+            behavior: "smooth"
+        });
+
+        target.classList.add("search-message-highlight");
+
+        setTimeout(() => {
+            target.classList.remove("search-message-highlight");
+        }, 1800);
+    });
+}
+
+/* ==============================
+   ВЫБОР РЕЗУЛЬТАТА ПОИСКА
+============================== */
+
+function selectSearchMessage(message) {
+    const chat = userChats.find(
+        item => String(item.id) === String(message.chatId)
+    );
+
+    if (!chat) {
+        console.error(
+            "Чат найденного сообщения отсутствует:",
+            message.chatId
+        );
+
+        return;
+    }
+
+    selectChat(chat, message.id);
+}
+
+/* ==============================
+   ОБНОВЛЕНИЕ СПИСКА ЧАТОВ
+============================== */
+
+function updateChatList(
+    filteredChats = displayedChats,
+    searchMessages = displayedSearchMessages
+) {
+    // Запоминаем актуальное состояние списка.
+    displayedChats = Array.isArray(filteredChats)
+        ? filteredChats
+        : userChats;
+
+    displayedSearchMessages = Array.isArray(searchMessages)
+        ? searchMessages
+        : [];
+
+    renderChatList(
+        displayedChats,
+        selectChat,
+        displayedSearchMessages,
+        selectSearchMessage,
+        userChats
+    );
+
+    const chatCount = document.getElementById("chatCount");
+
+    if (chatCount) {
+        chatCount.textContent = displayedChats.length;
+    }
+
+    // Восстанавливаем выделение открытого чата после перерисовки.
+    if (activeChat) {
+        const activeItem = document.querySelector(
+            `.chat-item[data-id="${CSS.escape(String(activeChat.id))}"]`
+        );
+
+        activeItem?.classList.add("active");
+    }
 }
 
 /* ==============================
@@ -279,9 +773,17 @@ async function handleChatCreated({ id }) {
 
     userChats.splice(0, userChats.length, ...updatedChats);
 
-    updateChatList();
+    const searchInput = document.getElementById("searchInput");
 
-    const chat = userChats.find(item => item.id === id);
+    if (searchInput) {
+        searchInput.value = "";
+    }
+
+    updateChatList(userChats, []);
+
+    const chat = userChats.find(
+        item => String(item.id) === String(id)
+    );
 
     if (!chat) {
         throw new Error("Чат создан, но не найден в списке.");
@@ -307,7 +809,6 @@ function initMessages() {
 
         const selectedChat = activeChat;
 
-        // Создаём временное сообщение для мгновенного отображения.
         const temporaryId =
             `local-${Date.now()}-${Math.random()}`;
 
@@ -339,16 +840,15 @@ function initMessages() {
         selectedChat.lastMessage = text;
         selectedChat.time = temporaryMessage.time;
 
-        // Очищаем поле и показываем сообщение сразу.
         input.value = "";
 
         if (activeChat?.id === selectedChat.id) {
-            renderMessages(selectedChat);
-
-            const messagesArea = document.getElementById("messagesArea");
-            messagesArea.scrollTop = messagesArea.scrollHeight;
+            renderMessages(selectedChat, {
+                forceBottom: true
+            });
         }
 
+        // Список обновляется, но поисковые результаты сохраняются.
         updateChatList();
 
         try {
@@ -358,7 +858,6 @@ function initMessages() {
                 text
             );
 
-            // Заменяем временное сообщение подтверждённым.
             const messageIndex = selectedChat.messages.findIndex(
                 message => message.id === temporaryId
             );
@@ -373,10 +872,9 @@ function initMessages() {
             selectedChat.time = savedMessage.time;
 
             if (activeChat?.id === selectedChat.id) {
-                renderMessages(selectedChat);
-
-                const messagesArea = document.getElementById("messagesArea");
-                messagesArea.scrollTop = messagesArea.scrollHeight;
+                renderMessages(selectedChat, {
+                    forceBottom: true
+                });
             }
 
             updateChatList();
@@ -384,7 +882,6 @@ function initMessages() {
         } catch (error) {
             console.error("Ошибка отправки сообщения:", error);
 
-            // Удаляем неподтверждённое сообщение.
             selectedChat.messages = selectedChat.messages.filter(
                 message => message.id !== temporaryId
             );
@@ -399,9 +896,10 @@ function initMessages() {
             selectedChat.time = lastMessage?.time || "";
 
             if (activeChat?.id === selectedChat.id) {
-                renderMessages(selectedChat);
+                renderMessages(selectedChat, {
+                    forceBottom: true
+                });
 
-                // Возвращаем текст, если поле ещё пустое.
                 if (!input.value.trim()) {
                     input.value = text;
                 }
@@ -439,16 +937,31 @@ function initApp() {
 
     initMobileNavigation();
 
-    // Список чатов уже загружен параллельно с профилем.
-    updateChatList();
+    updateChatList(userChats, []);
 
-    initNavigation(userChats, (chat, filteredChats) => {
+    initNavigation(() => userChats, (
+        chat,
+        filteredChats,
+        searchMessages,
+        searchError
+    ) => {
         if (chat) {
             selectChat(chat);
             return;
         }
 
-        updateChatList(filteredChats);
+        // Сохраняем результаты каждого нового поиска.
+        updateChatList(
+            filteredChats || userChats,
+            searchMessages || []
+        );
+
+        if (searchError) {
+            console.error(
+                "Ошибка поиска:",
+                searchError
+            );
+        }
     });
 
     initNewChat(currentUser, handleChatCreated);
@@ -461,28 +974,132 @@ function initApp() {
 ============================== */
 
 async function checkSession() {
-    const { data, error } = await supabase.auth.getSession();
-
-    if (error) {
-        console.error("Ошибка проверки сессии:", error);
-
-        document.getElementById("authScreen").hidden = false;
-        document.getElementById("app").hidden = true;
-        document.body.classList.add("app-ready");
-
-        return;
+    if (sessionCheckPromise) {
+        return sessionCheckPromise;
     }
 
-    if (!data.session) {
-        document.getElementById("authScreen").hidden = false;
-        document.getElementById("app").hidden = true;
-        document.body.classList.add("app-ready");
+    sessionCheckPromise = (async () => {
+        const retryButton = document.getElementById(
+            "connectionRetryButton"
+        );
 
-        return;
+        const connectionStatus = document.getElementById(
+            "connectionStatus"
+        );
+
+        if (retryButton) {
+            retryButton.disabled = true;
+            retryButton.textContent = "Проверка...";
+        }
+
+        if (connectionStatus) {
+            connectionStatus.textContent = "Проверяем соединение...";
+        }
+
+        try {
+            if (!navigator.onLine) {
+                showConnectionScreen(
+                    "Нет подключения к интернету. Твоя сохранённая авторизация не сброшена. Подключись к сети и повтори попытку."
+                );
+
+                return;
+            }
+
+            const { data, error } = await supabase.auth.getSession();
+
+            if (error) {
+                console.error("Ошибка проверки сессии:", error);
+
+                showConnectionScreen(
+                    "Не удалось проверить сохранённую сессию. Попробуй повторить попытку."
+                );
+
+                return;
+            }
+
+            if (!navigator.onLine) {
+                showConnectionScreen(
+                    "Соединение с интернетом было потеряно. Восстанови его и повтори попытку."
+                );
+
+                return;
+            }
+
+            if (!data.session) {
+                // Обслуживание проверяется и для посетителей без аккаунта.
+                try {
+                    const maintenanceActive = await checkMaintenanceAccess();
+
+                    if (maintenanceActive) {
+                        return;
+                    }
+                } catch (error) {
+                    console.error(
+                        "Ошибка проверки технического обслуживания:",
+                        error
+                    );
+
+                    showConnectionScreen(
+                        "Не удалось проверить состояние серверов Upwave. Попробуй повторить попытку."
+                    );
+
+                    return;
+                }
+
+                showAuthScreen();
+                return;
+            }
+
+            await showMessenger(data.session.user);
+
+        } catch (error) {
+            console.error("Ошибка запуска Upwave:", error);
+
+            showConnectionScreen(
+                "Не удалось подключиться к Upwave. Проверь интернет-соединение и попробуй снова."
+            );
+
+        } finally {
+            if (retryButton) {
+                retryButton.disabled = false;
+                retryButton.textContent = "Повторить попытку";
+            }
+        }
+    })();
+
+    try {
+        await sessionCheckPromise;
+    } finally {
+        sessionCheckPromise = null;
     }
-
-    await showMessenger(data.session.user);
 }
+
+/* ==============================
+   ОТСЛЕЖИВАНИЕ СОЕДИНЕНИЯ
+============================== */
+
+window.addEventListener("online", () => {
+    if (
+        connectionScreen &&
+        !connectionScreen.hidden
+    ) {
+        checkSession();
+    }
+});
+
+window.addEventListener("offline", () => {
+    const authScreen = document.getElementById("authScreen");
+
+    if (
+        !currentUser &&
+        authScreen &&
+        !authScreen.hidden
+    ) {
+        showConnectionScreen(
+            "Подключение к интернету отсутствует. Вход и регистрация временно недоступны."
+        );
+    }
+});
 
 /* ==============================
    ЗАПУСК ПРИЛОЖЕНИЯ

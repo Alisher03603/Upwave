@@ -111,6 +111,7 @@ select {
     width: 46px;
     height: 46px;
     flex-shrink: 0;
+    overflow: hidden;
     border-radius: 50%;
     background: var(--surface-hover);
     color: var(--text);
@@ -121,6 +122,14 @@ select {
 .avatar-cyan {
     background: rgba(54, 197, 214, 0.16);
     color: var(--accent);
+}
+
+.avatar-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
 }
 
 /* ==============================
@@ -355,6 +364,171 @@ select {
 }
 
 /* ==============================
+   ПРОФИЛИ
+============================== */
+
+.profile-clickable {
+    cursor: pointer;
+}
+
+.profile-clickable:hover {
+    opacity: 0.75;
+}
+
+/* ==============================
+   РЕЗУЛЬТАТЫ ГЛАВНОГО ПОИСКА
+============================== */
+
+/* ЗАГОЛОВОК */
+
+.search-results-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 18px 10px 12px;
+    padding: 14px 0 10px;
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.search-results-count {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 23px;
+    height: 23px;
+    padding: 0 7px;
+    border-radius: 7px;
+    background: rgba(54, 197, 214, 0.13);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* КАРТОЧКА РЕЗУЛЬТАТА */
+
+.search-message-item {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    gap: 12px;
+    margin-bottom: 9px;
+    padding: 13px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface);
+    cursor: pointer;
+    transition:
+        background 0.18s ease,
+        border-color 0.18s ease,
+        transform 0.18s ease;
+}
+
+.search-message-item:hover {
+    background: var(--surface-hover);
+    border-color: rgba(54, 197, 214, 0.4);
+}
+
+.search-message-item:active {
+    transform: scale(0.985);
+}
+
+/* ИНФОРМАЦИЯ О ЧАТЕ */
+
+.search-result-chat-header {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 10px;
+}
+
+.search-result-chat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 37px;
+    height: 37px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: rgba(54, 197, 214, 0.13);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.search-result-chat-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 3px;
+}
+
+.search-message-chat {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-result-chat-type {
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+.search-message-time {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+/* БЛОК НАЙДЕННОГО СООБЩЕНИЯ */
+
+.search-result-message {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 7px;
+    padding: 11px 12px;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 9px 9px 0;
+    background: var(--background);
+}
+
+.search-result-label {
+    color: var(--accent);
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: 0.65px;
+    text-transform: uppercase;
+}
+
+.search-message-text {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+/* ФОКУС С КЛАВИАТУРЫ */
+
+.search-message-item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* ==============================
    МОБИЛЬНАЯ ВЕРСИЯ
 ============================== */
 
@@ -402,11 +576,59 @@ select {
         width: 36px;
         height: 36px;
     }
-}
-.profile-clickable {
-    cursor: pointer;
+
+    .search-results-heading {
+        margin: 14px 8px 10px;
+    }
+
+    .search-message-item {
+        gap: 10px;
+        padding: 11px;
+        border-radius: 11px;
+    }
+
+    .search-result-chat-icon {
+        width: 34px;
+        height: 34px;
+    }
+
+    .search-result-message {
+        padding: 10px;
+    }
 }
 
-.profile-clickable:hover {
-    opacity: 0.75;
+/* ==============================
+   УМЕНЬШЕНИЕ АНИМАЦИИ
+============================== */
+
+@media (prefers-reduced-motion: reduce) {
+    .search-message-item,
+    .icon-button,
+    .chat-item,
+    .send-button {
+        transition: none;
+    }
+}
+
+/* ==============================
+   ВЫДЕЛЕНИЕ ПОИСКОВЫХ СОВПАДЕНИЙ
+============================== */
+
+.search-text-highlight {
+    display: inline;
+    padding: 0 !important;
+    margin: 0;
+    background: transparent !important;
+    color: inherit !important;
+    font: inherit;
+    font-weight: 750;
+    text-decoration: underline;
+    text-decoration-color: #36c5d6;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
 }

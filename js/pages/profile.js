@@ -5,17 +5,92 @@ import { users } from "../services/demoData.js";
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+let ownProfileUser = null;
 let currentUser = null;
+
 let isEditing = false;
 let viewingOwnProfile = true;
 let profileRequestId = 0;
+let profileWindowOpen = false;
 
 /* ==============================
    ТЕКУЩИЙ ПОЛЬЗОВАТЕЛЬ
 ============================== */
 
 export function setProfileUser(user) {
-    currentUser = user;
+    if (!user?.id) {
+        console.error("Не удалось установить профиль пользователя.");
+        return;
+    }
+
+    ownProfileUser = {
+        ...user,
+        avatarImage: user.avatarImage || user.avatarUrl || "",
+        avatarPath: user.avatarPath || ""
+    };
+
+    currentUser = { ...ownProfileUser };
+
+    viewingOwnProfile = true;
+}
+
+/* ==============================
+   ОБРАБОТКА ОШИБОК
+============================== */
+
+function getFriendlyErrorMessage(error, action = "profile") {
+    const message = String(error?.message || "").toLowerCase();
+    const code = String(error?.code || "");
+
+    // Недостаточно прав на таблицу profiles.
+    if (
+        code === "42501" ||
+        message.includes("permission denied for table profiles")
+    ) {
+        return "Недостаточно прав для изменения данных профиля. Обратитесь к администратору.";
+    }
+
+    // Проблемы с авторизацией.
+    if (
+        message.includes("jwt") ||
+        message.includes("not authenticated") ||
+        message.includes("invalid token")
+    ) {
+        return "Сессия завершена. Войдите в аккаунт повторно.";
+    }
+
+    // Ограничения доступа Supabase.
+    if (message.includes("row-level security")) {
+        return "Недостаточно прав для выполнения этой операции.";
+    }
+
+    // Проблемы с хранилищем.
+    if (
+        message.includes("bucket not found") ||
+        message.includes("storage bucket not found")
+    ) {
+        return "Хранилище аватаров временно недоступно.";
+    }
+
+    if (message.includes("duplicate")) {
+        return "Файл с таким именем уже существует. Попробуйте ещё раз.";
+    }
+
+    // Проблемы с интернетом.
+    if (
+        message.includes("network") ||
+        message.includes("fetch")
+    ) {
+        return "Не удалось подключиться к серверу. Проверьте интернет.";
+    }
+
+    const defaultMessages = {
+        avatarUpload: "Не удалось загрузить аватар. Попробуйте ещё раз.",
+        avatarDelete: "Не удалось удалить аватар. Попробуйте ещё раз.",
+        profile: "Не удалось сохранить изменения профиля."
+    };
+
+    return defaultMessages[action] || defaultMessages.profile;
 }
 
 /* ==============================
@@ -25,15 +100,45 @@ export function setProfileUser(user) {
 async function getAuthenticatedUserId() {
     const { data, error } = await supabase.auth.getUser();
 
-    if (error) {
-        throw error;
-    }
+    if (error) throw error;
 
     if (!data.user?.id) {
         throw new Error("Необходимо войти в аккаунт.");
     }
 
     return data.user.id;
+}
+
+/* ==============================
+   ПРОВЕРКА ВЛАДЕЛЬЦА ПРОФИЛЯ
+============================== */
+
+async function verifyOwnProfile() {
+    if (!ownProfileUser?.id) {
+        throw new Error("Профиль пользователя не найден.");
+    }
+
+    if (!viewingOwnProfile || !profileWindowOpen) {
+        throw new Error("Операция с профилем недоступна.");
+    }
+
+    if (
+        !currentUser?.id ||
+        String(currentUser.id) !== String(ownProfileUser.id)
+    ) {
+        throw new Error("Нельзя изменять чужой профиль.");
+    }
+
+    const authenticatedUserId = await getAuthenticatedUserId();
+
+    if (
+        String(authenticatedUserId) !==
+        String(ownProfileUser.id)
+    ) {
+        throw new Error("Аккаунт не совпадает с профилем.");
+    }
+
+    return authenticatedUserId;
 }
 
 /* ==============================
@@ -52,7 +157,7 @@ function createProfileWindow() {
 
     document.body.append(overlay);
 
-    overlay.addEventListener("click", (event) => {
+    overlay.addEventListener("click", event => {
         if (event.target === overlay) {
             closeProfile();
         }
@@ -68,9 +173,15 @@ function closeProfile() {
         overlay.hidden = true;
     }
 
+    profileWindowOpen = false;
+    profileRequestId++;
+
     isEditing = false;
     viewingOwnProfile = true;
-    profileRequestId++;
+
+    currentUser = ownProfileUser
+        ? { ...ownProfileUser }
+        : null;
 }
 
 /* ==============================
@@ -95,7 +206,7 @@ function getRoleName(role) {
     const roles = {
         owner: "Владелец Upwave",
         moderator: "Модератор",
-        user: "Пользователь",
+        user: "Пользователь"
     };
 
     return roles[role] || "Пользователь";
@@ -106,7 +217,7 @@ function getRoleName(role) {
 ============================== */
 
 function renderProfile() {
-    if (!currentUser) return;
+    if (!currentUser || !profileWindowOpen) return;
 
     const overlay = createProfileWindow();
 
@@ -154,10 +265,10 @@ function renderProfile() {
                     </div>
                 ` : ""}
 
-                <h2>${escapeHTML(currentUser.displayName)}</h2>
+                <h2>${escapeHTML(currentUser.displayName || "Пользователь")}</h2>
 
                 <p class="profile-username">
-                    @${escapeHTML(currentUser.username)}
+                    @${escapeHTML(currentUser.username || "")}
                 </p>
 
                 <div class="profile-info">
@@ -202,13 +313,14 @@ function renderProfile() {
             </div>
         `;
 
-        document
-            .getElementById("profileClose")
+        document.getElementById("profileClose")
             .addEventListener("click", closeProfile);
 
         if (viewingOwnProfile) {
             document.getElementById("profileEdit")
                 .addEventListener("click", () => {
+                    if (!isOwnProfile()) return;
+
                     isEditing = true;
                     renderProfile();
                 });
@@ -217,6 +329,11 @@ function renderProfile() {
         }
 
     } else {
+        if (!isOwnProfile()) {
+            isEditing = false;
+            return;
+        }
+
         overlay.innerHTML = `
             <div class="profile-modal">
 
@@ -289,13 +406,16 @@ function renderProfile() {
             </div>
         `;
 
-        document
-            .getElementById("profileClose")
+        document.getElementById("profileClose")
             .addEventListener("click", closeProfile);
 
         document.getElementById("profileCancel")
             .addEventListener("click", () => {
+                if (!isOwnProfile()) return;
+
                 isEditing = false;
+                currentUser = { ...ownProfileUser };
+
                 renderProfile();
             });
 
@@ -307,16 +427,41 @@ function renderProfile() {
 }
 
 /* ==============================
+   ПРОВЕРКА СОБСТВЕННОГО ПРОФИЛЯ
+============================== */
+
+function isOwnProfile() {
+    return Boolean(
+        profileWindowOpen &&
+        viewingOwnProfile &&
+        ownProfileUser?.id &&
+        currentUser?.id &&
+        String(currentUser.id) === String(ownProfileUser.id)
+    );
+}
+
+/* ==============================
    ПРОСМОТР ЧУЖОГО ПРОФИЛЯ
 ============================== */
 
 export async function openUserProfile(userId) {
     if (!userId) return;
 
+    if (
+        ownProfileUser?.id &&
+        String(userId) === String(ownProfileUser.id)
+    ) {
+        await openProfile();
+        return;
+    }
+
     const requestId = ++profileRequestId;
 
     isEditing = false;
     viewingOwnProfile = false;
+    profileWindowOpen = true;
+
+    currentUser = null;
 
     const overlay = createProfileWindow();
 
@@ -342,19 +487,26 @@ export async function openUserProfile(userId) {
             .eq("id", userId)
             .maybeSingle();
 
-        if (requestId !== profileRequestId) return;
-
-        if (error) {
-            throw error;
+        if (
+            requestId !== profileRequestId ||
+            !profileWindowOpen ||
+            viewingOwnProfile
+        ) {
+            return;
         }
+
+        if (error) throw error;
 
         if (!data) {
             overlay.innerHTML = `
                 <div class="profile-modal">
+
                     <button class="profile-close" id="profileClose">
                         &times;
                     </button>
+
                     <p>Профиль не найден.</p>
+
                 </div>
             `;
 
@@ -368,9 +520,11 @@ export async function openUserProfile(userId) {
             id: data.id,
             username: data.username || "",
             displayName: data.display_name || data.username || "Пользователь",
-            avatar: (data.display_name || data.username || "?")
-                .charAt(0)
-                .toUpperCase(),
+            avatar: (
+                data.display_name ||
+                data.username ||
+                "?"
+            ).charAt(0).toUpperCase(),
             avatarImage: data.avatar_url || "",
             bio: data.bio || "",
             role: "user",
@@ -382,14 +536,22 @@ export async function openUserProfile(userId) {
     } catch (error) {
         console.error("Ошибка загрузки чужого профиля:", error);
 
-        if (requestId !== profileRequestId) return;
+        if (
+            requestId !== profileRequestId ||
+            !profileWindowOpen
+        ) {
+            return;
+        }
 
         overlay.innerHTML = `
             <div class="profile-modal">
+
                 <button class="profile-close" id="profileClose">
                     &times;
                 </button>
+
                 <p>Не удалось загрузить профиль.</p>
+
             </div>
         `;
 
@@ -399,7 +561,7 @@ export async function openUserProfile(userId) {
 }
 
 /* ==============================
-   ЗАГРУЗКА АВАТАРА В STORAGE
+   УПРАВЛЕНИЕ АВАТАРОМ
 ============================== */
 
 function initAvatarControls() {
@@ -407,16 +569,22 @@ function initAvatarControls() {
     const changeButton = document.getElementById("changeAvatarButton");
     const removeButton = document.getElementById("removeAvatarButton");
 
+    if (!fileInput || !changeButton || !removeButton) return;
+
     changeButton.addEventListener("click", () => {
+        if (!isOwnProfile()) return;
+
         fileInput.click();
     });
 
-    fileInput.addEventListener("change", async (event) => {
+    fileInput.addEventListener("change", async event => {
         const file = event.target.files[0];
 
         if (!file) return;
 
         const error = document.getElementById("avatarError");
+
+        if (!error) return;
 
         error.textContent = "";
 
@@ -432,29 +600,33 @@ function initAvatarControls() {
             return;
         }
 
+        const requestId = profileRequestId;
+
         changeButton.disabled = true;
         removeButton.disabled = true;
         changeButton.textContent = "Загрузка...";
 
         try {
-            const userId = await getAuthenticatedUserId();
+            const userId = await verifyOwnProfile();
+
+            if (requestId !== profileRequestId || !isOwnProfile()) return;
 
             const extensions = {
                 "image/jpeg": "jpg",
                 "image/png": "png",
-                "image/webp": "webp",
+                "image/webp": "webp"
             };
 
             const extension = extensions[file.type];
             const filePath = `${userId}/avatar-${Date.now()}.${extension}`;
-            const oldPath = currentUser.avatarPath;
+            const oldPath = ownProfileUser.avatarPath;
 
             const { error: uploadError } = await supabase.storage
                 .from("avatars")
                 .upload(filePath, file, {
                     cacheControl: "3600",
                     contentType: file.type,
-                    upsert: false,
+                    upsert: false
                 });
 
             if (uploadError) throw uploadError;
@@ -469,7 +641,7 @@ function initAvatarControls() {
                 .from("profiles")
                 .update({
                     avatar_url: avatarUrl,
-                    avatar_path: filePath,
+                    avatar_path: filePath
                 })
                 .eq("id", userId);
 
@@ -478,8 +650,13 @@ function initAvatarControls() {
                 throw updateError;
             }
 
-            currentUser.avatarImage = avatarUrl;
-            currentUser.avatarPath = filePath;
+            ownProfileUser.avatarImage = avatarUrl;
+            ownProfileUser.avatarUrl = avatarUrl;
+            ownProfileUser.avatarPath = filePath;
+
+            if (isOwnProfile()) {
+                currentUser = { ...ownProfileUser };
+            }
 
             updateUsersAvatar();
             updateVisibleAvatars();
@@ -494,48 +671,81 @@ function initAvatarControls() {
                 }
             }
 
-            isEditing = false;
-            renderProfile();
+            if (
+                requestId === profileRequestId &&
+                isOwnProfile()
+            ) {
+                renderProfile();
+            }
 
         } catch (uploadError) {
             console.error("Ошибка загрузки аватара:", uploadError);
-            error.textContent = uploadError.message || "Не удалось загрузить аватар.";
+
+            const currentError = document.getElementById("avatarError");
+
+            if (currentError && requestId === profileRequestId) {
+                currentError.textContent =
+                    getFriendlyErrorMessage(uploadError, "avatarUpload");
+            }
 
         } finally {
             fileInput.value = "";
-            changeButton.disabled = false;
-            removeButton.disabled = false;
-            changeButton.textContent = "Изменить фото";
+
+            if (requestId === profileRequestId) {
+                const currentChangeButton =
+                    document.getElementById("changeAvatarButton");
+
+                const currentRemoveButton =
+                    document.getElementById("removeAvatarButton");
+
+                if (currentChangeButton) {
+                    currentChangeButton.disabled = false;
+                    currentChangeButton.textContent = "Изменить фото";
+                }
+
+                if (currentRemoveButton) {
+                    currentRemoveButton.disabled = false;
+                }
+            }
         }
     });
 
     removeButton.addEventListener("click", async () => {
-        const error = document.getElementById("avatarError");
+        if (!isOwnProfile()) return;
+        if (!ownProfileUser.avatarPath) return;
 
-        error.textContent = "";
-
-        if (!currentUser.avatarPath) return;
+        const requestId = profileRequestId;
 
         changeButton.disabled = true;
         removeButton.disabled = true;
         removeButton.textContent = "Удаление...";
 
+        const error = document.getElementById("avatarError");
+
+        if (error) error.textContent = "";
+
         try {
-            const userId = await getAuthenticatedUserId();
-            const oldPath = currentUser.avatarPath;
+            const userId = await verifyOwnProfile();
+
+            if (requestId !== profileRequestId || !isOwnProfile()) return;
+
+            const oldPath = ownProfileUser.avatarPath;
 
             const { error: updateError } = await supabase
                 .from("profiles")
                 .update({
                     avatar_url: null,
-                    avatar_path: null,
+                    avatar_path: null
                 })
                 .eq("id", userId);
 
             if (updateError) throw updateError;
 
-            currentUser.avatarImage = "";
-            currentUser.avatarPath = "";
+            ownProfileUser.avatarImage = "";
+            ownProfileUser.avatarUrl = "";
+            ownProfileUser.avatarPath = "";
+
+            currentUser = { ...ownProfileUser };
 
             updateUsersAvatar();
             updateVisibleAvatars();
@@ -547,20 +757,48 @@ function initAvatarControls() {
             if (deleteError) {
                 console.error("Не удалось удалить файл аватара:", deleteError);
 
-                error.textContent =
-                    "Фото удалено из профиля, но файл не удалось удалить из хранилища.";
+                const currentError = document.getElementById("avatarError");
+
+                if (currentError && requestId === profileRequestId) {
+                    currentError.textContent =
+                        "Фото удалено из профиля, но файл не удалось удалить из хранилища.";
+                }
             }
 
-            renderProfile();
+            if (
+                requestId === profileRequestId &&
+                isOwnProfile()
+            ) {
+                renderProfile();
+            }
 
         } catch (deleteError) {
             console.error("Ошибка удаления аватара:", deleteError);
-            error.textContent = deleteError.message || "Не удалось удалить аватар.";
+
+            const currentError = document.getElementById("avatarError");
+
+            if (currentError && requestId === profileRequestId) {
+                currentError.textContent =
+                    getFriendlyErrorMessage(deleteError, "avatarDelete");
+            }
 
         } finally {
-            changeButton.disabled = false;
-            removeButton.disabled = false;
-            removeButton.textContent = "Удалить фото";
+            if (requestId === profileRequestId) {
+                const currentChangeButton =
+                    document.getElementById("changeAvatarButton");
+
+                const currentRemoveButton =
+                    document.getElementById("removeAvatarButton");
+
+                if (currentChangeButton) {
+                    currentChangeButton.disabled = false;
+                }
+
+                if (currentRemoveButton) {
+                    currentRemoveButton.disabled = false;
+                    currentRemoveButton.textContent = "Удалить фото";
+                }
+            }
         }
     });
 }
@@ -570,21 +808,23 @@ function initAvatarControls() {
 ============================== */
 
 function updateUsersAvatar() {
-    if (!currentUser) return;
+    if (!ownProfileUser) return;
 
-    users.forEach((user) => {
-        if (user.id === currentUser.id) {
-            user.avatarImage = currentUser.avatarImage || "";
+    users.forEach(user => {
+        if (String(user.id) === String(ownProfileUser.id)) {
+            user.avatarImage = ownProfileUser.avatarImage || "";
         }
     });
 }
 
 function updateVisibleAvatars() {
-    if (!currentUser) return;
+    if (!ownProfileUser) return;
 
-    document.querySelectorAll("[data-current-user-avatar]").forEach((element) => {
-        if (currentUser.avatarImage) {
-            element.style.backgroundImage = `url("${currentUser.avatarImage}")`;
+    document.querySelectorAll("[data-current-user-avatar]").forEach(element => {
+        if (ownProfileUser.avatarImage) {
+            element.style.backgroundImage =
+                `url("${ownProfileUser.avatarImage}")`;
+
             element.classList.add("has-image");
         } else {
             element.style.backgroundImage = "";
@@ -600,7 +840,9 @@ function updateVisibleAvatars() {
 async function saveProfile(event) {
     event.preventDefault();
 
-    if (!viewingOwnProfile) return;
+    if (!isOwnProfile()) return;
+
+    const requestId = profileRequestId;
 
     const name = document.getElementById("profileName").value.trim();
 
@@ -621,14 +863,14 @@ async function saveProfile(event) {
     }
 
     if (!/^[a-zA-Z0-9_]{4,20}$/.test(username)) {
-        error.textContent = "Юзернейм: 4–20 символов, латинские буквы, цифры и _.";
+        error.textContent =
+            "Юзернейм: 4–20 символов, латинские буквы, цифры и _.";
         return;
     }
 
-    const usernameTaken = users.some(
-        (user) =>
-            user.id !== currentUser.id &&
-            user.username.toLowerCase() === username
+    const usernameTaken = users.some(user =>
+        String(user.id) !== String(ownProfileUser.id) &&
+        user.username?.toLowerCase() === username
     );
 
     if (usernameTaken) {
@@ -636,37 +878,52 @@ async function saveProfile(event) {
         return;
     }
 
-    if (submitButton) {
-        submitButton.disabled = true;
-        submitButton.textContent = "Сохранение...";
-    }
+    submitButton.disabled = true;
+    submitButton.textContent = "Сохранение...";
 
     try {
-        const userId = await getAuthenticatedUserId();
+        const userId = await verifyOwnProfile();
+
+        if (requestId !== profileRequestId || !isOwnProfile()) return;
 
         const { error: updateError } = await supabase
             .from("profiles")
             .update({
                 display_name: name,
-                bio: bio,
+                bio: bio
             })
             .eq("id", userId);
 
         if (updateError) throw updateError;
 
-        currentUser.displayName = name;
-        currentUser.bio = bio;
+        if (requestId !== profileRequestId || !isOwnProfile()) return;
+
+        ownProfileUser.displayName = name;
+        ownProfileUser.bio = bio;
+
+        currentUser = { ...ownProfileUser };
 
         isEditing = false;
         renderProfile();
 
     } catch (saveError) {
         console.error("Ошибка сохранения профиля:", saveError);
-        error.textContent = saveError.message || "Не удалось сохранить профиль.";
 
-        if (submitButton) {
-            submitButton.disabled = false;
-            submitButton.textContent = "Сохранить";
+        if (requestId !== profileRequestId) return;
+
+        const currentError = document.getElementById("profileError");
+
+        if (currentError) {
+            currentError.textContent =
+                getFriendlyErrorMessage(saveError, "profile");
+        }
+
+        const currentSubmitButton =
+            document.querySelector("#profileForm button[type='submit']");
+
+        if (currentSubmitButton) {
+            currentSubmitButton.disabled = false;
+            currentSubmitButton.textContent = "Сохранить";
         }
     }
 }
@@ -675,10 +932,17 @@ async function saveProfile(event) {
    ЗАГРУЗКА АВАТАРА ИЗ БАЗЫ
 ============================== */
 
-async function loadSavedAvatar() {
-    if (!currentUser) return;
+async function loadSavedAvatar(requestId) {
+    if (!ownProfileUser) return;
 
-    const userId = await getAuthenticatedUserId();
+    const userId = await verifyOwnProfile();
+
+    if (
+        requestId !== profileRequestId ||
+        !isOwnProfile()
+    ) {
+        return;
+    }
 
     const { data, error } = await supabase
         .from("profiles")
@@ -688,8 +952,18 @@ async function loadSavedAvatar() {
 
     if (error) throw error;
 
-    currentUser.avatarImage = data?.avatar_url || "";
-    currentUser.avatarPath = data?.avatar_path || "";
+    if (
+        requestId !== profileRequestId ||
+        !isOwnProfile()
+    ) {
+        return;
+    }
+
+    ownProfileUser.avatarImage = data?.avatar_url || "";
+    ownProfileUser.avatarUrl = data?.avatar_url || "";
+    ownProfileUser.avatarPath = data?.avatar_path || "";
+
+    currentUser = { ...ownProfileUser };
 
     updateUsersAvatar();
     updateVisibleAvatars();
@@ -702,12 +976,12 @@ async function loadSavedAvatar() {
 function escapeHTML(value) {
     return String(value ?? "").replace(
         /[&<>"']/g,
-        (character) => ({
+        character => ({
             "&": "&amp;",
             "<": "&lt;",
             ">": "&gt;",
             '"': "&quot;",
-            "'": "&#039;",
+            "'": "&#039;"
         })[character]
     );
 }
@@ -717,20 +991,44 @@ function escapeHTML(value) {
 ============================== */
 
 export async function openProfile() {
-    if (!currentUser) return;
+    if (!ownProfileUser?.id) {
+        console.error("Собственный профиль ещё не загружен.");
+        return;
+    }
 
     const requestId = ++profileRequestId;
 
     isEditing = false;
     viewingOwnProfile = true;
+    profileWindowOpen = true;
+
+    currentUser = { ...ownProfileUser };
+
+    const overlay = createProfileWindow();
+
+    overlay.innerHTML = `
+        <div class="profile-modal">
+            <p>Загрузка профиля...</p>
+        </div>
+    `;
+
+    overlay.hidden = false;
 
     try {
-        await loadSavedAvatar();
+        await loadSavedAvatar(requestId);
     } catch (error) {
         console.error("Ошибка загрузки данных аватара:", error);
     }
 
-    if (requestId !== profileRequestId) return;
+    if (
+        requestId !== profileRequestId ||
+        !profileWindowOpen ||
+        !viewingOwnProfile
+    ) {
+        return;
+    }
+
+    currentUser = { ...ownProfileUser };
 
     renderProfile();
 }
@@ -739,8 +1037,12 @@ export async function openProfile() {
    ЗАКРЫТИЕ ПО ESCAPE
 ============================== */
 
-document.addEventListener("keydown", (event) => {
+document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
-        closeProfile();
+        const overlay = document.getElementById("profileOverlay");
+
+        if (overlay && !overlay.hidden) {
+            closeProfile();
+        }
     }
 });

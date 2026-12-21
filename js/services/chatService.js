@@ -2,6 +2,65 @@
 import { supabase } from "./supabase.js";
 
 /* ==============================
+   НОРМАЛИЗАЦИЯ НИКНЕЙМА
+============================== */
+
+function normalizeNickname(nickname) {
+    if (typeof nickname !== "string") {
+        return "";
+    }
+
+    return nickname.trim().replace(/\s+/g, " ");
+}
+
+/* ==============================
+   ПЕРВАЯ БУКВА НИКНЕЙМА
+============================== */
+
+function getNicknameInitial(nickname) {
+    const value = normalizeNickname(nickname);
+
+    if (!value) return "?";
+
+    // Корректно обрабатываем эмодзи и составные символы.
+    if (typeof Intl.Segmenter === "function") {
+        const segmenter = new Intl.Segmenter("ru", {
+            granularity: "grapheme"
+        });
+
+        const firstCharacter = segmenter
+            .segment(value)
+            [Symbol.iterator]()
+            .next().value?.segment;
+
+        return firstCharacter?.toLocaleUpperCase("ru-RU") || "?";
+    }
+
+    return Array.from(value)[0].toLocaleUpperCase("ru-RU");
+}
+
+/* ==============================
+   ПОДГОТОВКА ПРОФИЛЯ УЧАСТНИКА
+============================== */
+
+function normalizeProfile(profile) {
+    if (Array.isArray(profile)) {
+        profile = profile[0];
+    }
+
+    if (!profile) return null;
+
+    const nickname = normalizeNickname(profile.display_name);
+
+    return {
+        id: profile.id,
+        username: profile.username || "",
+        display_name: nickname,
+        avatar_url: profile.avatar_url || ""
+    };
+}
+
+/* ==============================
    ЗАГРУЗКА СПИСКА ЧАТОВ
 ============================== */
 
@@ -42,42 +101,64 @@ export async function loadUserChats(userId) {
     }
 
     return (data || []).map(chat => {
+        // Получаем профили участников.
         const members = (chat.chat_members || [])
-            .map(member => member.profiles)
+            .map(member => normalizeProfile(member.profiles))
             .filter(Boolean);
 
-        const otherMembers = members.filter(
-            member => member.id !== userId
-        );
+        // Определяем остальных участников по user_id связи.
+        const otherMembers = (chat.chat_members || [])
+            .filter(member => String(member.user_id) !== String(userId))
+            .map(member => normalizeProfile(member.profiles))
+            .filter(Boolean);
 
         const isGroup = chat.type === "group";
-        const otherUser = otherMembers[0];
+        const otherUser = otherMembers[0] || null;
 
+        // Никнейм берётся исключительно из display_name.
+        const nickname = isGroup
+            ? ""
+            : normalizeNickname(otherUser?.display_name);
+
+        // Название личного чата.
+        // Username используется только как запасное отображаемое имя.
         const name = isGroup
             ? (chat.name || "Групповой чат")
             : (
-                otherUser?.display_name
+                nickname
                 || otherUser?.username
                 || "Пользователь"
             );
 
+        // Фотография имеет приоритет над буквенной аватаркой.
+        const avatarUrl = isGroup
+            ? null
+            : (otherUser?.avatar_url || null);
+
+        // Если фотографии нет, используем первую букву никнейма.
+        const avatar = isGroup
+            ? "👥"
+            : getNicknameInitial(nickname);
+
         return {
             id: chat.id,
+
             name,
             type: chat.type,
             description: chat.description || "",
 
-            // Данные собеседника
-            userId: isGroup ? null : (otherUser?.id || null),
-            username: isGroup ? "" : (otherUser?.username || ""),
-
-            avatar: isGroup
-                ? "👥"
-                : (name.charAt(0).toUpperCase() || "?"),
-
-            avatarUrl: isGroup
+            userId: isGroup
                 ? null
-                : (otherUser?.avatar_url || null),
+                : (otherUser?.id || null),
+
+            username: isGroup
+                ? ""
+                : (otherUser?.username || ""),
+
+            nickname,
+
+            avatar,
+            avatarUrl,
 
             status: isGroup
                 ? `${members.length} участников`
@@ -85,6 +166,7 @@ export async function loadUserChats(userId) {
 
             lastMessage: "",
             time: "",
+
             messages: [],
             members
         };
@@ -116,7 +198,16 @@ export async function searchUsers(query, currentUserId) {
         throw new Error("Не удалось выполнить поиск.");
     }
 
-    return data || [];
+    return (data || []).map(profile => {
+        const normalized = normalizeProfile(profile);
+
+        return {
+            ...profile,
+            nickname: normalized.display_name,
+            avatar: getNicknameInitial(normalized.display_name),
+            avatarUrl: normalized.avatar_url || null
+        };
+    });
 }
 
 /* ==============================
@@ -182,8 +273,76 @@ export async function loadChatMessages(chatId, currentUserId) {
             }
         ),
 
-        own: message.sender_id === currentUserId,
+        own: String(message.sender_id) === String(currentUserId),
         senderId: message.sender_id,
+        createdAt: message.created_at
+    }));
+}
+
+/* ==============================
+   ПОИСК СООБЩЕНИЙ
+============================== */
+
+export async function searchChatMessages(query) {
+    const words = [
+        ...new Set(
+            query
+                .trim()
+                .toLowerCase()
+                .split(/\s+/)
+                .filter(Boolean)
+        )
+    ];
+
+    if (words.length === 0) {
+        return [];
+    }
+
+    function escapeLike(value) {
+        return value.replace(/[\\%_]/g, "\\$&");
+    }
+
+    let request = supabase
+        .from("messages")
+        .select(`
+            id,
+            chat_id,
+            sender_id,
+            content,
+            created_at
+        `);
+
+    // Каждое слово должно присутствовать в сообщении.
+    for (const word of words) {
+        request = request.ilike(
+            "content",
+            `%${escapeLike(word)}%`
+        );
+    }
+
+    const { data, error } = await request
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+    if (error) {
+        console.error("Ошибка поиска сообщений:", error);
+        throw new Error("Не удалось выполнить поиск сообщений.");
+    }
+
+    return (data || []).map(message => ({
+        id: message.id,
+        chatId: message.chat_id,
+        senderId: message.sender_id,
+        text: message.content,
+
+        time: new Date(message.created_at).toLocaleTimeString(
+            "ru-RU",
+            {
+                hour: "2-digit",
+                minute: "2-digit"
+            }
+        ),
+
         createdAt: message.created_at
     }));
 }

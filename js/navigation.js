@@ -1,36 +1,89 @@
 
+import { searchChatMessages } from "./services/chatService.js";
+
+/* ==============================
+   ГЛАВНЫЙ ПОИСК
+============================== */
+
 export function initNavigation(chats, onSelect) {
     const searchInput = document.getElementById("searchInput");
 
     if (!searchInput) return;
 
     let searchTimeout = null;
+    let searchRequest = 0;
+
+    // Получение актуального списка чатов.
+    function getChats() {
+        return typeof chats === "function"
+            ? chats()
+            : chats;
+    }
 
     searchInput.addEventListener("input", () => {
         clearTimeout(searchTimeout);
 
-        searchTimeout = setTimeout(() => {
-            const query = searchInput.value
-                .toLowerCase()
-                .trim();
+        const requestId = ++searchRequest;
 
+        searchTimeout = setTimeout(async () => {
+            const query = searchInput.value.trim();
+            const currentChats = getChats();
+
+            // Пустой поисковый запрос.
             if (!query) {
-                onSelect(null, chats);
+                onSelect(null, currentChats, []);
                 return;
             }
 
-            const filteredChats = chats.filter(chat => {
+            const normalizedQuery = query.toLowerCase();
+
+            // Поиск чатов и пользователей.
+            const filteredChats = currentChats.filter(chat => {
                 const name = (chat.name || "").toLowerCase();
                 const username = (chat.username || "").toLowerCase();
 
                 return (
-                    name.includes(query) ||
-                    username.includes(query)
+                    name.includes(normalizedQuery) ||
+                    username.includes(normalizedQuery)
                 );
             });
 
-            onSelect(null, filteredChats);
+            // Для короткого запроса ищем только чаты.
+            if (query.length < 2) {
+                onSelect(null, filteredChats, []);
+                return;
+            }
 
-        }, 100);
+            try {
+                // Поиск сообщений.
+                const messages = await searchChatMessages(query);
+
+                // Проверка актуальности запроса.
+                if (requestId !== searchRequest) return;
+
+                onSelect(
+                    null,
+                    filteredChats,
+                    messages,
+                    null
+                );
+
+            } catch (error) {
+                console.error(
+                    "Ошибка главного поиска:",
+                    error
+                );
+
+                if (requestId !== searchRequest) return;
+
+                onSelect(
+                    null,
+                    filteredChats,
+                    [],
+                    error.message
+                );
+            }
+
+        }, 300);
     });
 }

@@ -1,5 +1,39 @@
-
 import { openUserProfile } from "./profile.js";
+
+/* ==============================
+   ПРОВЕРКА ПОЛОЖЕНИЯ ПРОКРУТКИ
+============================== */
+
+const BOTTOM_THRESHOLD = 100;
+
+export function isMessagesAtBottom() {
+    const messagesArea = document.getElementById("messagesArea");
+
+    if (!messagesArea) return true;
+
+    const distanceFromBottom =
+        messagesArea.scrollHeight
+        - messagesArea.clientHeight
+        - messagesArea.scrollTop;
+
+    return distanceFromBottom <= BOTTOM_THRESHOLD;
+}
+
+/* ==============================
+   ПРОКРУТКА ВНИЗ
+============================== */
+
+export function scrollMessagesToBottom() {
+    const messagesArea = document.getElementById("messagesArea");
+
+    if (!messagesArea) return;
+
+    messagesArea.scrollTop = messagesArea.scrollHeight;
+
+    requestAnimationFrame(() => {
+        messagesArea.scrollTop = messagesArea.scrollHeight;
+    });
+}
 
 /* ==============================
    ОТКРЫТИЕ ЧАТА
@@ -23,7 +57,6 @@ export function openChat(chat) {
 
     headerName.textContent = chat.name || "Пользователь";
 
-    // Обновляем аватар.
     headerAvatar.replaceChildren();
 
     if (chat.avatarUrl && chat.type !== "group") {
@@ -35,12 +68,13 @@ export function openChat(chat) {
 
         headerAvatar.append(image);
     } else {
-        headerAvatar.textContent = chat.avatar || "?";
+        headerAvatar.textContent = chat.type === "group"
+            ? (chat.avatar || "👥")
+            : (chat.avatar || "?");
     }
 
     headerStatus.textContent = chat.status || "";
 
-    // Вся шапка личного чата открывает профиль.
     const canOpenProfile =
         chat.type !== "group" && Boolean(chat.userId);
 
@@ -51,18 +85,11 @@ export function openChat(chat) {
 
     chatHeader.onclick = canOpenProfile
         ? (event) => {
-            // Не открываем профиль при нажатии на кнопки.
             if (event.target.closest("button")) return;
 
             openUserProfile(chat.userId);
         }
         : null;
-
-    renderMessages(chat);
-
-    const messagesArea = document.getElementById("messagesArea");
-
-    messagesArea.scrollTop = messagesArea.scrollHeight;
 }
 
 /* ==============================
@@ -78,17 +105,15 @@ function createMessageElement(message, chat) {
 
     messageElement.dataset.messageId = String(message.id);
 
-    // Автор чужого сообщения.
     if (message.author && !message.own) {
         const author = document.createElement("div");
 
         author.className = "message-author";
         author.textContent = message.author;
 
-        // Определяем автора сообщения.
         const authorUser = chat.type === "group"
             ? chat.members?.find(
-                member => member.id === message.senderId
+                member => String(member.id) === String(message.senderId)
             )
             : null;
 
@@ -107,13 +132,11 @@ function createMessageElement(message, chat) {
         messageElement.append(author);
     }
 
-    // Текст сообщения.
     const bubble = document.createElement("div");
 
     bubble.className = "message-bubble";
     bubble.textContent = message.text || "";
 
-    // Время.
     const time = document.createElement("div");
 
     time.className = "message-time";
@@ -121,7 +144,6 @@ function createMessageElement(message, chat) {
 
     messageElement.append(bubble, time);
 
-    // Состояние отправки.
     if (message.pending) {
         const status = document.createElement("div");
 
@@ -131,7 +153,6 @@ function createMessageElement(message, chat) {
         messageElement.append(status);
     }
 
-    // Ошибка отправки.
     if (message.failed) {
         const status = document.createElement("div");
 
@@ -148,8 +169,14 @@ function createMessageElement(message, chat) {
    ОТОБРАЖЕНИЕ СООБЩЕНИЙ
 ============================== */
 
-export function renderMessages(chat) {
+export function renderMessages(chat, options = {}) {
     const messagesList = document.getElementById("messagesList");
+    const messagesArea = document.getElementById("messagesArea");
+
+    if (!messagesList || !messagesArea) return;
+
+    const previousScrollTop = messagesArea.scrollTop;
+    const wasAtBottom = isMessagesAtBottom();
 
     const fragment = document.createDocumentFragment();
 
@@ -162,4 +189,26 @@ export function renderMessages(chat) {
     }
 
     messagesList.replaceChildren(fragment);
+
+    /*
+       forceBottom:
+       true  — прокрутить вниз;
+       false — не прокручивать вниз;
+       undefined — сохранить прежнее поведение.
+    */
+
+    const shouldScrollToBottom =
+        options.forceBottom === true
+        || (
+            options.forceBottom !== false
+            && wasAtBottom
+        );
+
+    requestAnimationFrame(() => {
+        if (shouldScrollToBottom) {
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        } else {
+            messagesArea.scrollTop = previousScrollTop;
+        }
+    });
 }
