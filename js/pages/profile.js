@@ -1,15 +1,22 @@
 import {
-    loadProfile, downloadBanner, saveProfile, validateImage, warmBanner, clearBannerCache
+    loadProfile, downloadBanner, warmBanner, clearBannerCache
 } from "../services/profileService.js";
 import { watchActivity } from "../services/activity.js";
+import { mountEditor, countryName } from "./profileEditor.js";
 
 const byId = id => document.getElementById(id);
 const panel = byId("profileOverlay");
+const menu = byId("profileMenu");
+const more = byId("profileMore");
+const video = byId("profileVideo");
+const playback = byId("profilePlayback");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let owner;
 let writeTo;
 let view;
 let returning = false;
 let prepared;
+let feedbackTimer;
 
 export function setProfileUser(user, onWrite) {
     if (owner?.id !== user?.id) {
@@ -22,13 +29,90 @@ export function setProfileUser(user, onWrite) {
     warmBanner(user);
 }
 
+function feedback(text) {
+    clearTimeout(feedbackTimer);
+    const output = byId("profileFeedback");
+    output.textContent = text;
+    if (text) feedbackTimer = setTimeout(() => { output.textContent = ""; }, 2800);
+}
+
+function toggleMenu(open) {
+    menu.hidden = !open;
+    more.setAttribute("aria-expanded", String(open));
+    if (open) byId("profileCopy").focus();
+}
+
+function releaseVideo() {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    video.hidden = playback.hidden = true;
+}
+
+function updatePlayback() {
+    if (video.hidden || !view) return;
+    const playing = !view.paused && !document.hidden && !byId("appearanceFields")?.hidden;
+    playback.textContent = view.paused ? "Воспроизвести" : "Пауза";
+    if (!playing) {
+        video.pause();
+        return;
+    }
+    const state = view;
+    video.play().catch(error => {
+        if (state !== view || video.hidden || error.name === "AbortError") return;
+        state.paused = true;
+        playback.textContent = "Воспроизвести";
+    });
+}
+
+playback.onclick = () => {
+    view.paused = !view.paused;
+    updatePlayback();
+};
+document.addEventListener("visibilitychange", updatePlayback);
+reducedMotion.addEventListener("change", () => {
+    if (view && reducedMotion.matches) {
+        view.paused = true;
+        updatePlayback();
+    }
+});
+
+function showPhoto(id, url) {
+    const image = byId(id);
+    image.hidden = !url;
+    if (!url) image.removeAttribute("src");
+    else if (image.src !== url) image.src = url;
+}
+
+function showBanner(item) {
+    byId("profileFullBanner").hidden = !item;
+    const match = byId("matchCover");
+    if (match) match.hidden = !item;
+    showPhoto("profileBanner", item && !item.video ? item.url : null);
+    if (!item?.video) {
+        if (!video.hidden) releaseVideo();
+        return;
+    }
+    if (video.src !== item.url) {
+        video.muted = true;
+        video.src = item.url;
+        view.paused = reducedMotion.matches || Boolean(navigator.connection?.saveData);
+    }
+    video.hidden = playback.hidden = false;
+    updatePlayback();
+}
+
 function dispose() {
     if (!view) return;
-    byId("profileBanner").removeAttribute("src");
+    view.editor?.dispose();
     view.stopActivity?.();
-    for (const url of view.urls) URL.revokeObjectURL(url);
     view = null;
-    byId("profileEditor").replaceChildren();
+    toggleMenu(false);
+    feedback("");
+    showBanner(null);
+    showPhoto("profilePhoto", null);
+    panel.classList.remove("cover-only", "editing");
+    more.hidden = true;
     byId("profileAction").replaceChildren();
     byId("profileContent").hidden = true;
 }
@@ -43,66 +127,133 @@ function closeProfile(back = false) {
     }
 }
 
+function leaveEditor(state, back = false) {
+    state.editor.dispose();
+    state.editor = null;
+    panel.classList.remove("editing");
+    if (!back && history.state?.upwaveEditor) {
+        returning = true;
+        history.back();
+    }
+    render(state);
+    byId("profileEdit").focus({ preventScroll: true });
+}
+
+function goBack(back = false) {
+    if (!view) return;
+    if (!back && !menu.hidden) {
+        toggleMenu(false);
+        more.focus();
+    } else if (view.editor) {
+        if (view.editor.busy || (view.editor.dirty && !confirm("Отменить изменения профиля?"))) {
+            if (back) history.pushState({ upwaveEditor: true }, "");
+            return;
+        }
+        leaveEditor(view, back);
+    } else if (panel.classList.contains("cover-only") || view.asGuest) {
+        if (back) history.pushState({ upwaveProfile: true }, "");
+        panel.classList.remove("cover-only");
+        view.asGuest = false;
+        render(view);
+    } else {
+        closeProfile(back);
+    }
+}
+
 export function handleProfileBack() {
     if (returning) {
         returning = false;
         return true;
     }
     if (!panel.open) return false;
-    closeProfile(true);
+    goBack(true);
     return true;
 }
 
-byId("profileClose").onclick = () => closeProfile();
+byId("profileClose").onclick = () => goBack();
 panel.addEventListener("cancel", event => {
     event.preventDefault();
-    closeProfile();
+    goBack();
 });
 panel.addEventListener("click", event => {
-    if (event.target === panel) closeProfile();
+    if (!menu.hidden && !more.contains(event.target)) toggleMenu(false);
+    else if (event.target === panel) goBack();
 });
-
-function showPhoto(id, url) {
-    const image = byId(id);
-    image.hidden = !url;
-    if (!url) image.removeAttribute("src");
-    else if (image.src !== url) image.src = url;
-}
-
-function preview(state, blob) {
-    const url = URL.createObjectURL(blob);
-    state.urls.add(url);
-    return url;
-}
+more.onclick = () => toggleMenu(menu.hidden);
+byId("profileCopy").onclick = async () => {
+    const state = view;
+    try {
+        await navigator.clipboard.writeText("@" + state.profile.username);
+        if (view === state) feedback("Юзернейм скопирован");
+    } catch {
+        if (view === state) feedback("Скопируйте вручную: @" + state.profile.username);
+    }
+    more.focus();
+};
+byId("profileViewAs").onclick = () => {
+    if (!view.own) return;
+    view.asGuest = true;
+    render(view);
+};
+byId("profileFullBanner").onclick = () => {
+    panel.classList.add("cover-only");
+    byId("profileTitle").textContent = "Обложка";
+    more.hidden = true;
+    panel.scrollTop = 0;
+    byId("profileClose").focus();
+};
 
 function canEdit(state) {
-    return state === view && state.own && state.profile.id === owner?.id;
+    return state === view && state.own && !state.asGuest && state.profile.id === owner?.id;
+}
+
+function profileFacts(state) {
+    const p = state.profile;
+    const privateView = canEdit(state);
+    const birthday = state.own
+        ? (privateView || p.showBirthday) && p.birthDate?.slice(5)
+        : p.birthday;
+    const country = countryName(!state.own || privateView || p.showCountry ? p.country : null);
+    byId("profileBirthdayRow").hidden = !birthday;
+    byId("profileCountryRow").hidden = !country;
+    byId("profileCountryValue").textContent = country;
+    const format = { day: "numeric", month: "long", timeZone: "UTC" };
+    if (privateView) format.year = "numeric";
+    byId("profileBirthdayValue").textContent = birthday
+        ? new Date((privateView ? p.birthDate : "2000-" + birthday) + "T00:00:00Z")
+            .toLocaleDateString("ru-RU", format) : "";
+    byId("profileDescription").textContent = p.bio || "Описание пока не добавлено";
+    byId("profileRole").textContent = ({
+        owner: "Владелец Upwave", moderator: "Модератор"
+    })[p.role] || "Пользователь";
+    byId("profileSince").textContent = p.createdAt
+        ? new Date(p.createdAt).toLocaleDateString("ru-RU", {
+            day: "numeric", month: "long", year: "numeric"
+        }) : "Не указано";
 }
 
 function render(state) {
-    state.editingBanner = false;
     const profile = state.profile;
-    byId("profileTitle").textContent = state.own ? "Мой профиль" : "Профиль";
+    toggleMenu(false);
+    more.hidden = Boolean(state.asGuest);
+    byId("profileViewAs").hidden = !canEdit(state);
+    byId("profileTitle").textContent = state.asGuest ? "Вид для собеседников"
+        : state.own ? "Мой профиль" : "Профиль";
     byId("profileDisplayName").textContent = profile.displayName || profile.username;
     byId("profileHandle").textContent = "@" + profile.username;
     byId("profileInitial").textContent = Array.from(profile.displayName || profile.username || "?")[0].toUpperCase();
-    byId("profileDescription").textContent = profile.bio || "Описание пока не добавлено";
-    byId("profileRole").textContent = ({
-        owner: "Владелец Upwave", moderator: "Модератор"
-    })[profile.role] || "Пользователь";
-    byId("profileSince").textContent = profile.createdAt
-        ? new Date(profile.createdAt).toLocaleDateString("ru-RU", {
-            day: "numeric", month: "long", year: "numeric"
-        }) : "Не указано";
+    byId("profileHero").style.setProperty("--frame-color", profile.frameColor);
+    profileFacts(state);
     showPhoto("profilePhoto", profile.avatarUrl);
-    showPhoto("profileBanner", state.banner);
     byId("profilePhoto").onerror = event => { event.target.hidden = true; };
-    byId("profileEditor").replaceChildren();
-    byId("profileDetails").hidden = false;
-    byId("profileError").textContent = "";
+    showBanner(state.banner);
+    byId("profileError").textContent = state.bannerFailed ? "Не удалось загрузить обложку." : "";
     const action = document.createElement("button");
     action.type = "button";
-    if (canEdit(state)) {
+    if (state.asGuest) {
+        action.textContent = "Вернуться к себе";
+        action.onclick = () => goBack();
+    } else if (canEdit(state)) {
         action.id = "profileEdit";
         action.textContent = "Редактировать";
         action.onclick = () => edit(state);
@@ -129,107 +280,32 @@ function render(state) {
 }
 
 function edit(state) {
-    if (!canEdit(state)) return;
-    const profile = state.profile;
-    const changes = {};
-    const editor = byId("profileEditor");
-    editor.replaceChildren(byId("profileEditTemplate").content.cloneNode(true));
-    byId("profileTitle").textContent = "Редактирование";
-    byId("profileDetails").hidden = true;
+    if (!canEdit(state) || state.editor) return;
+    toggleMenu(false);
+    more.hidden = true;
+    if (history.state?.upwaveProfile) history.pushState({ upwaveEditor: true }, "");
+    panel.classList.add("editing");
+    byId("profileTitle").textContent = "Настройки профиля";
+    byId("profileContent").hidden = true;
     byId("profileAction").replaceChildren();
-    byId("profileName").value = profile.displayName || "";
-    byId("profileUsername").value = profile.username;
-    byId("profileBio").value = profile.bio;
-    const form = byId("profileForm");
-    const fieldset = form.querySelector("fieldset");
-    const fileError = byId("profileFileError");
-
-    function bindImage(kind, imageId, exists) {
-        const input = byId(kind + "FileInput");
-        const label = kind === "avatar" ? "Avatar" : "Banner";
-        const change = byId("change" + label + "Button");
-        const remove = byId("remove" + label + "Button");
-        remove.hidden = !exists;
-        change.onclick = () => input.click();
-        let draft;
-        function replace(file, url) {
-            if (kind === "banner") state.editingBanner = true;
-            if (draft) {
-                URL.revokeObjectURL(draft);
-                state.urls.delete(draft);
+    state.editor = mountEditor({
+        profile: state.profile,
+        showBanner, updatePlayback,
+        showAvatar: url => showPhoto("profilePhoto", url),
+        stillOwner: () => canEdit(state),
+        cancel: () => leaveEditor(state),
+        onSaved({ banner, ...saved }) {
+            if ("bannerPath" in saved) {
+                state.banner = banner || null;
+                state.bannerFailed = false;
             }
-            draft = url;
-            changes[kind] = file;
-            showPhoto(imageId, url);
-            remove.hidden = !file;
-            fileError.textContent = "";
+            Object.assign(owner, saved);
+            Object.assign(state.profile, saved);
+            leaveEditor(state);
+            feedback("Профиль сохранён");
         }
-        remove.onclick = () => replace(null, null);
-        input.onchange = async () => {
-            const file = input.files[0];
-            input.value = "";
-            if (!file || !canEdit(state)) return;
-            fileError.textContent = validateImage(kind, file);
-            if (fileError.textContent) return;
-            const url = preview(state, file);
-            const image = new Image();
-            image.src = url;
-            fieldset.disabled = true;
-            try {
-                await image.decode();
-                if (canEdit(state) && form.isConnected) replace(file, url);
-            } catch {
-                fileError.textContent = "Не удалось прочитать изображение.";
-            } finally {
-                fieldset.disabled = false;
-            }
-        };
-    }
-    bindImage("avatar", "profilePhoto", profile.avatarUrl);
-    bindImage("banner", "profileBanner", profile.bannerPath);
-    if (!profile.supportsBanner) {
-        byId("changeBannerButton").disabled = true;
-        byId("changeBannerButton").textContent = "Баннеры пока недоступны";
-    }
-    byId("profileCancel").onclick = () => {
-        render(state);
-        byId("profileEdit").focus({ preventScroll: true });
-    };
-    form.onsubmit = async event => {
-        event.preventDefault();
-        if (!canEdit(state) || fieldset.disabled) return;
-        const displayName = byId("profileName").value.trim();
-        const username = byId("profileUsername").value.trim().toLowerCase();
-        const bio = byId("profileBio").value.trim();
-        const error = byId("profileError");
-        if (!displayName) {
-            error.textContent = "Введите имя.";
-            byId("profileName").focus();
-            return;
-        }
-        error.textContent = "";
-        fieldset.disabled = true;
-        const submit = byId("profileSave");
-        submit.textContent = "Сохранение…";
-        try {
-            const saved = await saveProfile(profile, { displayName, username, bio },
-                changes, () => canEdit(state));
-            if (owner?.id === profile.id) Object.assign(owner, saved);
-            if (!canEdit(state)) return;
-            Object.assign(profile, saved);
-            if ("banner" in changes) state.banner = changes.banner ? byId("profileBanner").src : null;
-            render(state);
-            byId("profileEdit").focus({ preventScroll: true });
-        } catch (failure) {
-            if (state !== view) return;
-            error.textContent = failure.message;
-            error.scrollIntoView({ block: "nearest" });
-        } finally {
-            fieldset.disabled = false;
-            submit.textContent = "Сохранить";
-        }
-    };
-    byId("changeAvatarButton").focus({ preventScroll: true });
+    });
+    panel.scrollTop = 0;
 }
 
 export function openProfile() {
@@ -249,23 +325,21 @@ export function prepareProfile(userId) {
 
 async function prepareBanner(state) {
     try {
-        const url = await downloadBanner(state.profile.bannerPath);
+        const media = await downloadBanner(state.profile.bannerPath);
         if (view !== state || state.banner !== undefined) return;
-        state.banner = url;
-        if (!state.editingBanner) showPhoto("profileBanner", url);
+        state.banner = media;
+        if (!state.editor?.changedBanner) showBanner(media);
     } catch {
         if (view !== state || state.banner !== undefined) return;
         state.bannerFailed = true;
-        if (!byId("profileContent").hidden && !state.editingBanner) {
-            byId("profileError").textContent = "Не удалось загрузить баннер.";
-        }
+        byId("profileError").textContent = "Не удалось загрузить обложку.";
     }
 }
 
 export async function openUserProfile(userId) {
     if (!userId || !owner) return;
     dispose();
-    const state = { own: owner.id === userId, urls: new Set() };
+    const state = { own: owner.id === userId };
     view = state;
     byId("profileTitle").textContent = "Профиль";
     const notice = byId("profileNotice");
@@ -285,7 +359,7 @@ export async function openUserProfile(userId) {
         state.profile = profile;
         if (state.own) Object.assign(owner, profile);
         if (profile.bannerPath?.startsWith(userId + "/")) {
-            // Не блокируем кнопки профиля долгим скачиванием фотографии.
+            // Не блокируем кнопки профиля долгим скачиванием файла.
             await Promise.race([prepareBanner(state), new Promise(resolve => setTimeout(resolve, 350))]);
             if (view !== state) return;
         }
@@ -297,7 +371,6 @@ export async function openUserProfile(userId) {
         badge.removeAttribute("title");
         render(state);
         state.stopActivity = watchActivity(userId, badge);
-        if (state.bannerFailed) byId("profileError").textContent = "Не удалось загрузить баннер.";
     } catch {
         if (view === state) notice.textContent = "Не удалось загрузить профиль. Проверьте соединение.";
     }

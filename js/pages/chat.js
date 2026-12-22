@@ -246,6 +246,8 @@ function initFloatingDate(messagesArea, messagesList) {
    СОЗДАНИЕ СООБЩЕНИЯ
 ============================== */
 
+const renderedMessages = new WeakMap();
+
 function createMessageElement(message, chat) {
     const messageElement = document.createElement("div");
 
@@ -293,7 +295,17 @@ function createMessageElement(message, chat) {
     time.className = "message-time";
     time.textContent = message.time || "";
 
+    if (!message.pending && !message.failed) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "message-more";
+        more.setAttribute("aria-label", "Действия с сообщением");
+        more.setAttribute("aria-haspopup", "dialog");
+        more.textContent = "•••";
+        time.append(more);
+    }
     messageElement.append(bubble, time);
+    renderedMessages.set(messageElement, message);
 
     if (message.pending) {
         const status = document.createElement("div");
@@ -324,6 +336,7 @@ export function prependMessages(chat, older) {
     const list = document.getElementById("messagesList");
     const area = document.getElementById("messagesArea");
     const anchor = list.querySelector(".message");
+    if (!anchor) return renderMessages(chat, { forceBottom: false });
     const top = anchor.getBoundingClientRect().top;
     const fragment = document.createDocumentFragment();
     for (const message of older) {
@@ -350,7 +363,7 @@ export function renderMessages(chat, options = {}) {
     const previousScrollTop = messagesArea.scrollTop;
     const wasAtBottom = isMessagesAtBottom();
 
-    const fragment = document.createDocumentFragment();
+    const rows = [];
 
     if (chat.hasOlder) {
         const button = document.createElement("button");
@@ -358,18 +371,22 @@ export function renderMessages(chat, options = {}) {
         button.className = "history-button";
         button.disabled = Boolean(chat.loadingOlder);
         button.textContent = chat.loadingOlder ? "Загрузка…" : "Показать предыдущие";
-        fragment.append(button);
+        rows.push(button);
     }
 
-    if (Array.isArray(chat.messages)) {
-        chat.messages.forEach(message => {
-            fragment.append(
-                createMessageElement(message, chat)
-            );
-        });
+    // Сохраняем узлы неизменённых сообщений, включая воспроизводимое видео.
+    const existing = new Map(Array.from(messagesList.children, row => [renderedMessages.get(row), row]));
+    for (const message of chat.messages || []) {
+        rows.push(existing.get(message) || createMessageElement(message, chat));
     }
-
-    messagesList.replaceChildren(fragment);
+    const keep = new Set(rows);
+    for (const node of [...messagesList.childNodes]) {
+        if (!keep.has(node)) node.remove();
+    }
+    rows.forEach((row, index) => {
+        const next = messagesList.children[index];
+        if (row !== next) messagesList.insertBefore(row, next || null);
+    });
     const first = messagesList.firstChild;
 
     initFloatingDate(messagesArea, messagesList);

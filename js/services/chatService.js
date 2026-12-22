@@ -352,7 +352,7 @@ export async function loadChatMessages(chatId, currentUserId, before = null) {
    ПОИСК СООБЩЕНИЙ
 ============================== */
 
-export async function searchChatMessages(query) {
+export async function searchChatMessages(query, chatId = null, offset = 0) {
     const words = [
         ...new Set(
             query
@@ -381,6 +381,7 @@ export async function searchChatMessages(query) {
             created_at
         `);
 
+    if (chatId !== null) request = request.eq("chat_id", chatId);
     for (const word of words) {
         request = request.ilike(
             "content",
@@ -390,7 +391,8 @@ export async function searchChatMessages(query) {
 
     const { data, error } = await request
         .order("created_at", { ascending: false })
-        .limit(50);
+        .order("id", { ascending: false })
+        .range(offset, offset + 49);
 
     if (error) {
         console.error("Ошибка поиска сообщений:", error);

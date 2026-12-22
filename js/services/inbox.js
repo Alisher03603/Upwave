@@ -27,7 +27,11 @@ export function setPreview(chat, message) {
 }
 
 export function applyLatest(chat, row) {
-    if (!row) return;
+    if (!row) {
+        chat.unread = 0;
+        setPreview(chat, null);
+        return;
+    }
     setPreview(chat, {
         id: row.id, text: row.content, senderId: row.sender_id,
         createdAt: row.created_at,
@@ -76,7 +80,7 @@ export async function refreshInbox(chats, userId, redraw, refreshLatest = false)
         if (!error) {
             const latest = new Map(data.map(row => [row.id, row.messages[0]]));
             for (const { chat, end } of snapshots) {
-                if (cursor(chat) === end) applyLatest(chat, latest.get(chat.id));
+                if (latest.has(chat.id) && cursor(chat) === end) applyLatest(chat, latest.get(chat.id));
             }
             redraw();
         }

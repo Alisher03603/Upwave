@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="css/invite-manager.css">
     <link rel="stylesheet" href="css/maintenance.css">
     <link rel="stylesheet" href="css/identity.css">
+    <link rel="stylesheet" href="css/chat-tools.css">
 
     <style>
         body:not(.app-ready) #authScreen,
@@ -325,7 +326,7 @@
 
                 <div class="header-actions">
 
-                    <button class="icon-button header-icon" title="Поиск" aria-label="Поиск">
+                    <button class="icon-button header-icon" id="chatFind" title="Поиск в чате" aria-label="Поиск в чате" aria-expanded="false" aria-controls="chatSearch">
 
                         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
                             stroke-width="1.7" stroke-linecap="round">
@@ -335,20 +336,22 @@
 
                     </button>
 
-                    <button class="icon-button header-icon" title="Информация" aria-label="Информация">
-
-                        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
-                            stroke-width="1.7" stroke-linecap="round">
-                            <circle cx="12" cy="12" r="9" />
-                            <path d="M12 11v5" />
-                            <path d="M12 8h.01" />
+                    <button class="icon-button header-icon" id="chatMore" title="Действия чата" aria-label="Действия чата" aria-haspopup="dialog">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
                         </svg>
-
                     </button>
-
                 </div>
-
             </header>
+
+            <section id="chatSearch" aria-label="Поиск в чате" hidden>
+                <div class="chat-find-row">
+                    <input id="chatQuery" type="search" autocomplete="off" placeholder="Найти в переписке" aria-label="Текст сообщения" maxlength="180">
+                    <button id="closeChatSearch" type="button" aria-label="Закрыть поиск">×</button>
+                </div>
+                <div id="chatMatches" aria-live="polite"></div>
+            </section>
+            <div id="chatPins" hidden></div>
 
             <section class="messages-area" id="messagesArea">
 
@@ -372,9 +375,10 @@
 
             </section>
 
+            <div id="chatBlocked" role="status" hidden></div>
             <footer class="message-footer" id="messageFooter" hidden>
 
-                <button class="icon-button" title="Прикрепить файл" disabled>
+                <button class="icon-button" type="button" id="chatAttach" title="Добавить фото, видео или опрос" aria-label="Вложения" aria-haspopup="dialog">
                     +
                 </button>
 
@@ -393,6 +397,15 @@
 
             </footer>
 
+            <dialog id="chatDialog" aria-labelledby="chatDialogTitle">
+                <header>
+                    <h2 id="chatDialogTitle"></h2>
+                    <button type="button" id="closeChatDialog" aria-label="Закрыть">×</button>
+                </header>
+                <div id="chatDialogBody"></div>
+                <div id="chatActionError" role="alert"></div>
+            </dialog>
+            <div id="chatNotice" role="status" hidden></div>
         </main>
 
     </div>
@@ -523,11 +536,22 @@
                     </svg>
                 </button>
                 <h2 id="profileTitle">Профиль</h2>
-                <img src="upwave.svg" alt="" width="30" height="30">
+                <button type="button" id="profileMore" aria-label="Действия с профилем" aria-expanded="false"
+                    aria-controls="profileMenu" hidden>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+                    </svg>
+                </button>
+                <div id="profileMenu" hidden>
+                    <button type="button" id="profileCopy">Скопировать юзернейм</button>
+                    <button type="button" id="profileViewAs" hidden>Как видят собеседники</button>
+                    <button type="button" id="profileFullBanner" hidden>Показать обложку целиком</button>
+                </div>
             </header>
             <p id="profileNotice" role="status"></p>
+            <p id="profileFeedback" role="status"></p>
             <div id="profileContent" hidden>
-                <section class="profile-hero">
+                <section class="profile-hero" id="profileHero">
                     <svg class="profile-waves" viewBox="0 0 520 280" preserveAspectRatio="none" aria-hidden="true">
                         <path fill="#a1e7ff" fill-opacity=".12" d="M0 96Q94 35 226 99T520 39V280H0Z"/>
                         <path fill="#332960" fill-opacity=".55" d="M0 130Q135 64 244 127T520 69V280H0Z"/>
@@ -535,6 +559,8 @@
                         <path fill="none" stroke="#a5ffe4" stroke-opacity=".45" d="M0 157C127 64 258 266 520 102"/>
                     </svg>
                     <img id="profileBanner" alt="" hidden>
+                    <video id="profileVideo" muted playsinline loop preload="metadata" disablepictureinpicture hidden></video>
+                    <button type="button" id="profilePlayback" hidden>Пауза</button>
                     <div class="profile-identity">
                         <div class="profile-frame">
                             <div class="profile-avatar">
@@ -552,50 +578,101 @@
                 </section>
                 <div class="profile-body">
                     <section id="profileDetails">
-                        <div class="profile-about">
+                        <section class="profile-about">
                             <h4>О себе</h4>
-                            <p id="profileDescription"></p>
-                        </div>
+                            <p id="profileDescription" dir="auto"></p>
+                            <dl class="profile-facts">
+                                <div id="profileBirthdayRow" hidden>
+                                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h16v10H4Zm0-6q2 3 4 0 2 3 4 0 2 3 4 0 2 3 4 0M8 10V7m4 3V7m4 3V7M8 4V3m4 1V3m4 1V3"/></svg>День рождения</dt>
+                                    <dd id="profileBirthdayValue"></dd>
+                                </div>
+                                <div id="profileCountryRow" hidden>
+                                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Страна</dt>
+                                    <dd id="profileCountryValue"></dd>
+                                </div>
+                            </dl>
+                        </section>
                         <dl class="profile-meta">
                             <div><dt>Роль</dt><dd id="profileRole"></dd></div>
                             <div><dt>В Upwave с</dt><dd id="profileSince"></dd></div>
                         </dl>
                     </section>
-                    <div id="profileEditor"></div>
                     <p class="profile-error" id="profileError" role="alert"></p>
                 </div>
             </div>
+            <div id="profileEditor" hidden></div>
         </div>
     </dialog>
 
     <template id="profileEditTemplate">
         <form id="profileForm">
-            <fieldset>
-                <legend>Фотографии</legend>
-                <div class="profile-media">
-                    <input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp" hidden>
-                    <button type="button" id="changeAvatarButton">Изменить аватар</button>
-                    <button type="button" id="removeAvatarButton" aria-label="Удалить аватар">Удалить</button>
+            <fieldset id="profileFields">
+                <nav class="profile-sections" aria-label="Разделы настроек">
+                    <button type="button" id="showAppearance" aria-pressed="true" aria-controls="appearanceFields">Оформление</button>
+                    <button type="button" id="showPersonal" aria-pressed="false" aria-controls="personalFields">О себе</button>
+                </nav>
+                <p id="settingsUnavailable" hidden>Расширенные настройки пока недоступны на сервере. Существующие данные можно редактировать.</p>
+                <div id="appearanceFields">
+                    <div id="profilePreview"></div>
+                    <section class="settings-section">
+                        <h3>Обложка</h3>
+                        <input type="file" id="bannerFileInput" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden>
+                        <div class="profile-media">
+                            <button type="button" id="changeBannerButton">Выбрать фото или видео</button>
+                            <button type="button" id="removeBannerButton" aria-label="Удалить баннер">Удалить</button>
+                        </div>
+                        <small id="bannerHelp">До 20 МБ · JPG, PNG, WebP или видео MP4 и WebM длиной 2–4 секунды. Видео проигрывается без звука только в профиле. Исходный файл сохраняется со звуковой дорожкой, если она есть.</small>
+                        <small id="bannerSelection"></small>
+                    </section>
+                    <section class="settings-section">
+                        <h3>Аватар</h3>
+                        <input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp" hidden>
+                        <div class="profile-media">
+                            <button type="button" id="changeAvatarButton">Изменить фото</button>
+                            <button type="button" id="removeAvatarButton" aria-label="Удалить аватар">Удалить</button>
+                        </div>
+                        <small>JPG, PNG или WebP до 2 МБ</small>
+                        <fieldset id="frameFields">
+                            <legend>Цвет рамки</legend>
+                            <div class="profile-palette" id="profilePalette">
+                                <label title="Свой цвет" class="custom-swatch">
+                                    <input type="color" id="frameColor" aria-label="Свой цвет рамки" value="#ffffff">
+                                    <span aria-hidden="true">+</span>
+                                </label>
+                            </div>
+                            <button type="button" id="matchCover" hidden>В тон обложки</button>
+                        </fieldset>
+                    </section>
                 </div>
-                <div class="profile-media">
-                    <input type="file" id="bannerFileInput" accept="image/jpeg,image/png,image/webp" hidden>
-                    <button type="button" id="changeBannerButton">Выбрать баннер</button>
-                    <button type="button" id="removeBannerButton" aria-label="Удалить баннер">Удалить</button>
+                <div id="personalFields" hidden>
+                    <section class="settings-section">
+                        <label>Имя<input id="profileName" maxlength="50" required autocomplete="name"></label>
+                        <label>Юзернейм
+                            <input id="profileUsername" minlength="4" maxlength="20" required
+                                pattern="[A-Za-z0-9_]{4,20}" autocomplete="username" autocapitalize="none">
+                            <small>После смены для входа понадобится новый юзернейм.</small>
+                        </label>
+                        <label><span class="bio-label">О себе <span id="bioCounter"></span></span>
+                            <textarea id="profileBio" rows="4" maxlength="160" placeholder="Что вам интересно?"></textarea>
+                        </label>
+                    </section>
+                    <fieldset class="settings-section" id="privateFields">
+                        <h3>Личные данные</h3>
+                        <small>Только для вас, пока вы не разрешите показ участникам общих чатов. Год рождения всегда скрыт от других.</small>
+                        <label>Дата рождения<input id="birthDate" type="date" min="1900-01-01"></label>
+                        <label class="profile-toggle">Показывать день и месяц<input id="showBirthday" type="checkbox"></label>
+                        <label>Страна<select id="profileCountry"><option value="">Не указана</option></select></label>
+                        <label class="profile-toggle">Показывать страну<input id="showCountry" type="checkbox"></label>
+                    </fieldset>
                 </div>
-                <small>JPG, PNG или WebP. Аватар до 2 МБ, баннер до 5 МБ. Для баннера лучше подойдёт горизонтальное фото.</small>
+            </fieldset>
+            <div class="profile-save-bar">
                 <p class="profile-error" id="profileFileError" role="alert"></p>
-                <label>Имя<input id="profileName" maxlength="50" required autocomplete="name"></label>
-                <label>Юзернейм
-                    <input id="profileUsername" minlength="4" maxlength="20" required
-                        pattern="[A-Za-z0-9_]{4,20}" autocomplete="username" autocapitalize="none">
-                    <small>После смены для входа понадобится новый юзернейм.</small>
-                </label>
-                <label>О себе<textarea id="profileBio" rows="4" maxlength="160" placeholder="Расскажите о себе"></textarea></label>
                 <div class="profile-actions">
                     <button type="button" id="profileCancel">Отмена</button>
                     <button type="submit" id="profileSave">Сохранить</button>
                 </div>
-            </fieldset>
+            </div>
         </form>
     </template>
     <script type="module" src="js/app.js"></script>

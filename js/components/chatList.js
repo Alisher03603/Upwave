@@ -139,7 +139,8 @@ export function renderChatList(
     onSelect,
     messages = [],
     onMessageSelect = () => {},
-    allChats = chats
+    allChats = chats,
+    drafts = new Map()
 ) {
     const chatList = document.getElementById("chatList");
 
@@ -191,7 +192,14 @@ export function renderChatList(
             message.title = chat.lastMessage;
         }
 
-        top.append(name, time);
+        top.append(name);
+        if (drafts.has(chat.id)) {
+            const label = document.createElement("span");
+            label.className = "chat-draft";
+            label.textContent = "Черновик";
+            top.append(label);
+        }
+        top.append(time);
         bottom.append(message);
         if (chat.unread > 0) {
             const badge = document.createElement("span");

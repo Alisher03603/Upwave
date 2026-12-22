@@ -1,4 +1,5 @@
 
+import { initChatTools } from "./components/chatTools.js";
 import { renderChatList } from "./components/chatList.js";
 import { markRead, refreshInbox, setPreview } from "./services/inbox.js";
 import { initMenu } from "./components/menu.js";
@@ -43,6 +44,8 @@ import {
 
 let activeChat = null;
 let currentUser = null;
+// Не отправляем черновики на сервер и не записываем их на диск.
+const chatDrafts = new Map();
 let userChats = [];
 let appInitialized = false;
 let chatLoadRequest = 0;
@@ -64,6 +67,7 @@ const MESSAGE_CACHE_TIME = 15000;
 
 // Realtime.
 let stopRealtimeMessages = null;
+let receiveMessage;
 
 /* ==============================
    ПРОВЕРКА СЕТЕВЫХ ОШИБОК
@@ -427,9 +431,7 @@ async function syncOpenChat(version, chat, requestId, attempt = 0) {
         chat.messagesLoadedAt = Date.now();
         chat.needsSync = false;
         const last = chat.messages.at(-1);
-        if (last) {
-            setPreview(chat, last);
-        }
+        setPreview(chat, last);
         renderMessages(chat);
         updateChatList();
     } catch (error) {
@@ -461,109 +463,111 @@ function startRealtimeMessages() {
         }
     }
 
+    receiveMessage = message => {
+        if (version !== realtimeVersion || !currentUser || !message) return;
+
+        const chat = userChats.find(
+            item => String(item.id) === String(message.chat_id)
+        );
+
+        if (!chat) {
+            discoverChats();
+            return;
+        }
+
+        const senderId = message.sender_id;
+        const isOwn = String(senderId) === String(currentUser.id);
+
+        const member = chat.members?.find(
+            item => String(item.id) === String(senderId)
+        );
+
+        const author = isOwn
+            ? (
+                currentUser.displayName
+                || currentUser.username
+                || "Пользователь"
+            )
+            : (
+                member?.display_name
+                || member?.username
+                || chat.name
+                || "Пользователь"
+            );
+
+        const createdAt = message.created_at;
+
+        const formattedTime = new Date(
+            createdAt
+        ).toLocaleTimeString("ru-RU", {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+
+        const newMessage = {
+            id: message.id,
+            author,
+            text: message.content,
+            time: formattedTime,
+            own: isOwn,
+            senderId,
+            createdAt
+        };
+
+        if (!Array.isArray(chat.messages)) {
+            chat.messages = [];
+        }
+
+        // Защита от дубликатов.
+        const existingIndex = chat.messages.findIndex(
+            item => String(item.id) === String(message.id)
+        );
+
+        if (existingIndex !== -1) return;
+
+        const hasLoadedMessages =
+            typeof chat.messagesLoadedAt === "number";
+
+        if (hasLoadedMessages || chat === activeChat) {
+            // Если собственное сообщение уже отображается
+            // как отправляющееся, заменяем его.
+            const pendingIndex = chat.messages.findIndex(
+                item =>
+                    item.pending
+                    && String(item.senderId) === String(senderId)
+                    && item.text === message.content
+            );
+
+            if (pendingIndex !== -1) {
+                chat.messages[pendingIndex] = newMessage;
+            } else {
+                chat.messages.push(newMessage);
+            }
+
+            if (hasLoadedMessages) chat.messagesLoadedAt = Date.now();
+        }
+
+        // Обновляем последнее сообщение.
+        if (!isOwn && String(chat.lastMessageId) !== String(message.id)) {
+            chat.unread++;
+        }
+        setPreview(chat, newMessage);
+
+        // Если чат открыт — отображаем новое сообщение.
+        if (
+            activeChat
+            && String(activeChat.id) === String(chat.id)
+            && hasLoadedMessages
+            && !document.getElementById("messageInput").disabled
+        ) {
+            renderMessages(chat);
+        }
+
+        updateChatList();
+    };
+
     stopRealtimeMessages = subscribeToMessages(
-        message => {
-            if (version !== realtimeVersion || !currentUser || !message) return;
-
-            const chat = userChats.find(
-                item => String(item.id) === String(message.chat_id)
-            );
-
-            if (!chat) {
-                discoverChats();
-                return;
-            }
-
-            const senderId = message.sender_id;
-            const isOwn = String(senderId) === String(currentUser.id);
-
-            const member = chat.members?.find(
-                item => String(item.id) === String(senderId)
-            );
-
-            const author = isOwn
-                ? (
-                    currentUser.displayName
-                    || currentUser.username
-                    || "Пользователь"
-                )
-                : (
-                    member?.display_name
-                    || member?.username
-                    || chat.name
-                    || "Пользователь"
-                );
-
-            const createdAt = message.created_at;
-
-            const formattedTime = new Date(
-                createdAt
-            ).toLocaleTimeString("ru-RU", {
-                hour: "2-digit",
-                minute: "2-digit"
-            });
-
-            const newMessage = {
-                id: message.id,
-                author,
-                text: message.content,
-                time: formattedTime,
-                own: isOwn,
-                senderId,
-                createdAt
-            };
-
-            if (!Array.isArray(chat.messages)) {
-                chat.messages = [];
-            }
-
-            // Защита от дубликатов.
-            const existingIndex = chat.messages.findIndex(
-                item => String(item.id) === String(message.id)
-            );
-
-            if (existingIndex !== -1) return;
-
-            const hasLoadedMessages =
-                typeof chat.messagesLoadedAt === "number";
-
-            if (hasLoadedMessages || chat === activeChat) {
-                // Если собственное сообщение уже отображается
-                // как отправляющееся, заменяем его.
-                const pendingIndex = chat.messages.findIndex(
-                    item =>
-                        item.pending
-                        && String(item.senderId) === String(senderId)
-                        && item.text === message.content
-                );
-
-                if (pendingIndex !== -1) {
-                    chat.messages[pendingIndex] = newMessage;
-                } else {
-                    chat.messages.push(newMessage);
-                }
-
-                if (hasLoadedMessages) chat.messagesLoadedAt = Date.now();
-            }
-
-            // Обновляем последнее сообщение.
-            if (!isOwn && String(chat.lastMessageId) !== String(message.id)) {
-                chat.unread++;
-            }
-            setPreview(chat, newMessage);
-
-            // Если чат открыт — отображаем новое сообщение.
-            if (
-                activeChat
-                && String(activeChat.id) === String(chat.id)
-                && hasLoadedMessages
-                && !document.getElementById("messageInput").disabled
-            ) {
-                renderMessages(chat);
-            }
-
-            updateChatList();
-        },
+        receiveMessage,
 
         status => {
             if (version !== realtimeVersion || !currentUser) return;
@@ -573,6 +577,9 @@ function startRealtimeMessages() {
             if (status === "SUBSCRIBED" && activeChat) {
                 syncOpenChat(version, activeChat, chatLoadRequest);
             }
+        },
+        event => {
+            if (version === realtimeVersion && currentUser) chatTools.changed(event);
         }
     );
 }
@@ -643,6 +650,10 @@ async function showMessenger(authUser) {
         return;
     }
 
+    if (currentUser?.id !== profileResponse.id) {
+        chatDrafts.clear();
+        document.getElementById("messageInput").value = "";
+    }
     currentUser = profileResponse;
 
     setProfileUser(currentUser, writeFromProfile);
@@ -724,9 +735,23 @@ function initMobileNavigation() {
     });
 }
 
+function switchDraft(nextChat) {
+    const input = document.getElementById("messageInput");
+    const changed = chatDrafts.has(nextChat?.id) || Boolean(activeChat && input.value.trim());
+    if (activeChat) {
+        if (input.value.trim()) chatDrafts.set(activeChat.id, input.value);
+        else chatDrafts.delete(activeChat.id);
+    }
+    input.value = nextChat ? chatDrafts.get(nextChat.id) || "" : "";
+    if (nextChat) chatDrafts.delete(nextChat.id);
+    return changed;
+}
+
 function closeChat(updateHistory = true) {
     if (!activeChat) return;
 
+    chatTools.close();
+    switchDraft(null);
     activeChat = null;
     chatLoadRequest++;
 
@@ -741,7 +766,6 @@ function closeChat(updateHistory = true) {
     document.getElementById("messageFooter").hidden = true;
     document.getElementById("welcomeScreen").hidden = false;
 
-    document.getElementById("messageInput").value = "";
     document.getElementById("messageInput").disabled = true;
     document.querySelector(".send-button").disabled = true;
 
@@ -796,7 +820,9 @@ async function selectChat(chat, targetMessageId = null) {
 
     const wasChatOpen = Boolean(activeChat);
 
+    const hasDraftChange = switchDraft(chat);
     activeChat = chat;
+    if (hasDraftChange) updateChatList();
     chat.loadingOlder = false;
 
     const requestId = ++chatLoadRequest;
@@ -826,6 +852,7 @@ async function selectChat(chat, targetMessageId = null) {
         );
 
     openChat(chat);
+    chatTools.open(chat);
 
     document.querySelector(".app").classList.add("chat-open");
 
@@ -884,11 +911,7 @@ async function selectChat(chat, targetMessageId = null) {
         chat.needsSync = false;
         chat.messagesLoadedAt = Date.now();
 
-        if (mergedMessages.length > 0) {
-            const lastMessage = mergedMessages[mergedMessages.length - 1];
-
-            setPreview(chat, lastMessage);
-        }
+        setPreview(chat, mergedMessages.at(-1));
 
         renderMessages(chat, {
             forceBottom: !targetMessageId
@@ -1009,11 +1032,13 @@ function scheduleReadCheck() {
     readFrame = requestAnimationFrame(() => {
         readFrame = null;
         const chat = activeChat;
-        if (!chat || document.hidden || document.getElementById("profileOverlay").open || !readingArea.clientHeight ||
+        if (!chat || document.hidden || !document.hasFocus() || document.getElementById("profileOverlay").open || !readingArea.clientHeight ||
             document.getElementById("messageInput").disabled) return;
         const last = historyList.lastElementChild;
         if (!last || last.dataset.messageId !== String(chat.lastMessageId)) return;
         if (readingArea.scrollHeight - readingArea.scrollTop - readingArea.clientHeight > 4) return;
+        if (document.getElementById("chatDialog").open) return;
+        chatTools.read(chat);
         if (markRead(chat)) updateChatList();
     });
 }
@@ -1021,6 +1046,7 @@ readingArea.addEventListener("scroll", scheduleReadCheck, { passive: true });
 document.addEventListener("visibilitychange", scheduleReadCheck);
 document.getElementById("profileOverlay").addEventListener("close", scheduleReadCheck);
 window.addEventListener("resize", scheduleReadCheck);
+window.addEventListener("focus", scheduleReadCheck);
 
 function updateChatList(
     filteredChats = displayedChats,
@@ -1043,7 +1069,8 @@ function updateChatList(
         selectChat,
         displayedSearchMessages,
         selectSearchMessage,
-        userChats
+        userChats,
+        chatDrafts
     );
 
     const chatCount = document.getElementById("chatCount");
@@ -1116,9 +1143,10 @@ function initMessages() {
 
         const text = input.value.trim();
 
-        if (!text || !activeChat) return;
+        if (!text || !activeChat || input.disabled || activeChat.canSend === false) return;
 
         const selectedChat = activeChat;
+        const senderId = currentUser.id;
 
         const temporaryId =
             `local-${Date.now()}-${Math.random()}`;
@@ -1189,6 +1217,7 @@ function initMessages() {
 
         } catch (error) {
             console.error("Ошибка отправки сообщения:", error);
+            if (currentUser?.id !== senderId) return;
 
             selectedChat.messages = selectedChat.messages.filter(
                 message => message.id !== temporaryId
@@ -1210,6 +1239,8 @@ function initMessages() {
                 if (!input.value.trim()) {
                     input.value = text;
                 }
+            } else if (!chatDrafts.has(selectedChat.id)) {
+                chatDrafts.set(selectedChat.id, text);
             }
 
             updateChatList();
@@ -1416,6 +1447,10 @@ window.addEventListener("offline", () => {
 
 supabase.auth.onAuthStateChange(event => {
     if (event === "SIGNED_OUT") {
+        chatTools.close();
+        historyList.replaceChildren();
+        chatDrafts.clear();
+        document.getElementById("messageInput").value = "";
         trackActivity(null);
         setProfileUser(null);
         stopRealtimeSubscription();
@@ -1435,6 +1470,42 @@ supabase.auth.onAuthStateChange(event => {
 /* ==============================
    ЗАПУСК ПРИЛОЖЕНИЯ
 ============================== */
+
+const chatTools = initChatTools({
+    current: () => activeChat,
+    chats: () => userChats,
+    user: () => currentUser,
+    jump: selectChat,
+    receive: row => receiveMessage?.(row),
+    scheduleReadCheck,
+    invalidate(chat) {
+        displayedSearchMessages = displayedSearchMessages.filter(hit => hit.chatId !== chat.id);
+        if (chat !== activeChat) chat.needsSync = true;
+        const search = document.getElementById("searchInput");
+        if (search?.value.trim()) search.dispatchEvent(new Event("input"));
+        updateChatList();
+        refreshChatSummaries(true);
+    },
+    removeMissing(chat, missing) {
+        if (chat.loadingOlder) {
+            chatLoadRequest++;
+            chat.loadingOlder = false;
+        }
+        chat.messages = chat.messages.filter(item => !missing.has(String(item.id)));
+        chat.oldest = chat.messages[0];
+        if (!chat.messages.length && chat.hasOlder) {
+            chat.needsSync = true;
+            selectChat(chat);
+            return;
+        }
+        const last = chat.messages.at(-1);
+        if (!last) chat.unread = 0;
+        setPreview(chat, last);
+        renderMessages(chat);
+        updateChatList();
+    }
+});
+document.getElementById("chatDialog").addEventListener("close", scheduleReadCheck);
 
 initAuth(showMessenger);
 checkSession();
