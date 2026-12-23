@@ -288,7 +288,7 @@ export function initGroups(api) {
             if (!active(v)) return;
             data = d;
             self = d.members.find((m) => m.id === session.id);
-            const tabs = { pulse: "Пульс", people: "Участники", library: "Материалы" };
+            const tabs = { pulse: "Обзор", people: "Участники", library: "Материалы" };
             if (can("invite") || can("review") || can("moderate")) tabs.entry = "Доступ";
             tabs.settings = "Настройки";
             if (can("log")) tabs.journal = "Журнал";
@@ -351,7 +351,7 @@ export function initGroups(api) {
         );
     }
     async function pulse() {
-        const v = page("Пульс группы");
+        const v = page("Обзор группы");
         const hero = box("gs-hero");
         if (data.cover) {
             const cover = el("img", "gs-cover");

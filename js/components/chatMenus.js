@@ -108,7 +108,6 @@ export function initChatMenus({ current, chats, jump, run, notify, showGroup }) 
         const chat = current();
         if (!chat) return;
         show("Действия чата");
-        if (chat.type === "group") body.append(option("group", "О группе", () => { close(); showGroup(chat); }));
         if (chat.pins?.length) body.append(option("pin", "Закреплённые сообщения", pins));
         if (!chat.saved && chat.type !== "group") {
             body.append(option("block", chat.blocked ? "Разблокировать" : "Заблокировать", block));

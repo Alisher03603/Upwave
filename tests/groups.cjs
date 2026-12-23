@@ -33,9 +33,12 @@ insert into profiles values ${[1, 2, 3, 4].map((i) => "('" + uid(i) + "','Name" 
 insert into chats(id,name,type) values('${uid(8)}','Existing','group');
 insert into chat_members(chat_id,user_id) select '${uid(8)}',id from profiles where role='owner';
 `);
-    for (const file of ["20261222000200_chat_tools", "20261223000100_group_spaces", "20261223000300_inbox"]) {
+    for (const file of ["20261222000200_chat_tools", "20261223000100_group_spaces", "20261223000300_inbox", "20261223000600_upwave_shield"]) {
         await db.exec(fs.readFileSync("supabase/migrations/" + file + ".sql", "utf8"));
     }
+    // The integration suite creates several fixture groups. Keep the production
+    // defaults intact while allowing the fixture setup to exercise other RPCs.
+    await db.exec("update upwave_shield.settings set group_limit=20, message_limit=100, search_limit=200, upload_limit=300");
     await db.exec("insert into profiles(id) values ('"+uid(42)+"')");
     await as(42);
     assert.equal((await one("select public.upwave_inbox()")).filter(c=>c.saved).length,1);

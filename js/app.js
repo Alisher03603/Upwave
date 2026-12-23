@@ -6,6 +6,7 @@ import { renderChatList } from "./components/chatList.js";
 import {initInboxMenu,quiet} from "./components/inboxMenu.js";
 import { markRead, refreshInbox, setPreview } from "./services/inbox.js";
 import { updateInviteManager } from "./components/inviteManager.js";
+import { updateShieldPanel } from "./components/shieldPanel.js";
 import { initMenu } from "./components/menu.js";
 import { initNewChat } from "./components/newChat.js";
 
@@ -681,6 +682,7 @@ async function showMessenger(authUser) {
     }
     currentUser = profileResponse;
     updateInviteManager(currentUser);
+    updateShieldPanel(currentUser);
 
     setProfileUser(currentUser, writeFromProfile);
     trackActivity(currentUser.id);
@@ -1563,6 +1565,7 @@ window.addEventListener("offline", () => {
 supabase.auth.onAuthStateChange(event => {
     if (event === "SIGNED_OUT") {
         updateInviteManager(null);
+        updateShieldPanel(null);
         groups.close();
         groupNotice.hidden = true;
         chatTools.close();

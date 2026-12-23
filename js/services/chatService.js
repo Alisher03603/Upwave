@@ -368,32 +368,11 @@ export async function searchChatMessages(query, chatId = null, offset = 0) {
         return [];
     }
 
-    function escapeLike(value) {
-        return value.replace(/[\\%_]/g, "\\$&");
-    }
-
-    let request = supabase
-        .from("messages")
-        .select(`
-            id,
-            chat_id,
-            sender_id,
-            content,
-            created_at
-        `);
-
-    if (chatId !== null) request = request.eq("chat_id", chatId);
-    for (const word of words) {
-        request = request.ilike(
-            "content",
-            `%${escapeLike(word)}%`
-        );
-    }
-
-    const { data, error } = await request
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(offset, offset + 49);
+    const { data, error } = await supabase.rpc("upwave_search_messages", {
+        p_query: words.join(" "),
+        p_chat: chatId,
+        p_offset: offset
+    });
 
     if (error) {
         console.error("Ошибка поиска сообщений:", error);
