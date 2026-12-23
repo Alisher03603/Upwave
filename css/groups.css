@@ -1,0 +1,599 @@
+/* Group space */
+.group-start,
+#groupSpace,
+#groupNotice {
+    font: inherit;
+    color: var(--text);
+}
+.group-start {
+    display: flex;
+    gap: 8px;
+    margin: 16px 18px 0;
+}
+.group-start button,
+#groupSpace button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 40px;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 550;
+    line-height: 1.4;
+    transition:
+        background-color var(--transition-fast),
+        color var(--transition-fast);
+}
+.group-start button {
+    flex: 1;
+    padding-inline: 4px;
+    white-space: nowrap;
+}
+.group-start svg,
+#groupSpace svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.group-start button:hover,
+#groupSpace button:hover:enabled {
+    background: var(--surface-hover);
+}
+.group-header .chat-header-info {
+    cursor: pointer;
+}
+.group-header .chat-header-info::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid var(--text-muted);
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+    margin: 0 6px;
+    flex: none;
+}
+.group-header .chat-header-info:is(:hover, :focus-visible) #headerName {
+    color: var(--accent);
+}
+.chat-header-info:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 10px;
+}
+.chat-item.quiet .chat-unread {
+    background: var(--surface-hover);
+    color: var(--text-secondary);
+}
+#groupNotice {
+    position: fixed;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    left: 16px;
+    z-index: 80;
+    max-width: min(330px, calc(100% - 32px));
+    padding: 14px 18px;
+    background: var(--sidebar);
+    border: 1px solid var(--edge);
+    border-radius: 14px;
+    box-shadow: var(--shadow-popup);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.message .chat-download {
+    display: block;
+    margin-top: 6px;
+    padding: 6px 10px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-size: 14px;
+}
+
+#groupSpace {
+    --inset: clamp(20px, 3.2vw, 38px);
+    width: min(948px, 94vw);
+    max-width: none;
+    max-height: none;
+    height: min(770px, 91dvh);
+    overflow: hidden;
+    margin: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 21px;
+    background: var(--sidebar);
+    box-shadow: var(--shadow-popup);
+    overflow-wrap: anywhere;
+}
+#groupSpace[open] {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+}
+#groupSpace::backdrop {
+    background: rgb(10 14 12 / 50%);
+    backdrop-filter: blur(3px);
+}
+#groupSpace.gs-mini {
+    display: block;
+    height: auto;
+    max-height: 94dvh;
+    width: min(430px, 94vw);
+    --inset: 24px;
+}
+#groupSpace:not([open]),
+#groupSpace.gs-mini #gsNav {
+    display: none;
+}
+#groupSpace.gs-mini .gs-main {
+    max-height: 93dvh;
+}
+.gs-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+}
+.gs-main > header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 16px 12px var(--inset);
+    border-bottom: 1px solid var(--border);
+}
+.gs-main h2 {
+    flex: 1;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.5px;
+    line-height: 1.25;
+}
+#groupSpace header button {
+    width: 40px;
+    padding: 0;
+    background: transparent;
+    color: var(--text-secondary);
+}
+#groupSpace #gsBack {
+    margin-left: -10px;
+}
+#gsNav {
+    padding: 16px 12px;
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.gs-brand,
+.gs-identity,
+.gs-event,
+.gs-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.gs-brand {
+    margin: 4px 8px 28px;
+}
+.gs-stack {
+    display: grid;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+.gs-stack strong {
+    font-size: 15px;
+    font-weight: 600;
+}
+#groupSpace small {
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+}
+#groupSpace .gs-tab {
+    justify-content: flex-start;
+    background: transparent;
+    width: 100%;
+    margin-bottom: 4px;
+    min-height: 45px;
+    gap: 13px;
+    color: var(--text-secondary);
+    font-size: 15px;
+}
+#groupSpace .gs-tab[aria-current="true"] {
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+.gs-short {
+    display: none;
+}
+.gs-tab b {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+.gs-avatar {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--avatar-hue, var(--accent)) 25%, var(--sidebar));
+    font-size: 17px;
+    font-weight: 600;
+}
+.gs-avatar img,
+.gs-art img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+.gs-identity {
+    gap: 16px;
+}
+.gs-identity strong {
+    font-size: 22px;
+    letter-spacing: -0.5px;
+    line-height: 1.3;
+}
+.gs-identity .gs-avatar {
+    width: 62px;
+    height: 62px;
+    font-size: 24px;
+}
+#gsStatus {
+    padding: 10px var(--inset);
+    color: var(--success);
+    background: var(--bg);
+}
+#gsStatus.error,
+#groupSpace .gs-danger {
+    color: var(--danger);
+}
+#gsBody {
+    padding: 24px var(--inset) 32px;
+    overflow-y: auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+#gsBody > :first-child {
+    margin-top: 0;
+}
+#gsBody h3 {
+    margin: 26px 0 9px;
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.2px;
+}
+#gsBody .gs-hint,
+.gs-prose {
+    margin: 12px 0;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    white-space: pre-line;
+}
+.gs-prose {
+    font-size: 15px;
+}
+.gs-cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 11 / 4;
+    object-fit: cover;
+    border-radius: 14px;
+    margin-bottom: 16px;
+}
+.gs-hero {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+#gsBody summary {
+    cursor: pointer;
+    padding-block: 12px;
+    color: var(--accent);
+    font-weight: 600;
+}
+.gs-chart {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    margin: 12px 0 18px;
+}
+#groupSpace .gs-chart button {
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    gap: 7px;
+    padding: 8px 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    background: transparent;
+}
+.gs-chart i {
+    width: min(40%, 26px);
+    border-radius: 5px;
+    background: var(--avatar-hue, var(--accent));
+}
+.gs-chart button:last-child i {
+    background: var(--accent);
+}
+#groupSpace .gs-row,
+.gs-event,
+.gs-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    background: transparent;
+    border-radius: 0;
+    border-bottom: 1px solid var(--border);
+}
+#groupSpace .gs-row:hover:enabled {
+    background: var(--surface);
+}
+#groupSpace .gs-row svg {
+    width: 16px;
+    color: var(--text-muted);
+}
+.gs-event > small {
+    white-space: nowrap;
+}
+.gs-toggle {
+    cursor: pointer;
+}
+#groupSpace input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
+    accent-color: var(--accent);
+}
+#groupSpace .gs-message strong {
+    font-weight: 500;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.gs-field {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 6px;
+    font-weight: 550;
+    margin-block: 14px;
+}
+#groupSpace :is(input:not([type="checkbox"]), select, textarea) {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--text);
+}
+#groupSpace textarea {
+    resize: vertical;
+    min-height: 110px;
+    line-height: 1.55;
+}
+#groupSpace button:focus-visible {
+    outline-offset: -2px;
+}
+.gs-actions {
+    flex-wrap: wrap;
+    margin-block: 12px;
+    align-items: end;
+}
+.gs-actions > .gs-field {
+    margin: 0;
+    flex: 1 1 115px;
+}
+#groupSpace .gs-primary {
+    color: var(--accent-contrast);
+    background: var(--accent);
+    min-height: 44px;
+}
+#groupSpace .gs-primary:hover:enabled {
+    background: var(--accent-hover);
+}
+#groupSpace .gs-solid {
+    background: #a64038;
+    color: white;
+}
+#groupSpace .gs-solid:hover:enabled {
+    background: #91362f;
+}
+#groupSpace .gs-link {
+    background: transparent;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+#groupSpace a.gs-link {
+    display: inline-block;
+    margin-block: 8px;
+}
+.gs-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+#groupSpace .gs-filters button {
+    font-size: 13px;
+    padding: 8px 12px;
+    min-height: 36px;
+}
+#groupSpace .gs-filters [aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+.gs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+#groupSpace .gs-grid button {
+    display: block;
+    padding: 0 0 10px;
+}
+.gs-grid svg {
+    display: none;
+}
+.gs-grid :is(video, img) {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 10px;
+}
+.gs-art {
+    position: relative;
+    padding-bottom: 34px;
+}
+.gs-art > div {
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--avatar-hue) 28%, var(--surface));
+}
+.gs-cover-edit {
+    position: relative;
+    aspect-ratio: 11 / 4;
+    border-radius: 13px;
+}
+.gs-avatar-edit {
+    position: absolute;
+    left: 18px;
+    bottom: 0;
+    width: 80px;
+    height: 80px;
+    border: 4px solid var(--sidebar);
+    border-radius: 50%;
+}
+@media (max-width: 700px) {
+    #groupSpace:not(.gs-mini) {
+        width: 100%;
+        height: 100dvh;
+        border: none;
+        border-radius: 0;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+    #groupSpace {
+        --inset: 16px;
+    }
+    .gs-main > header {
+        padding: max(8px, env(safe-area-inset-top)) 8px 8px var(--inset);
+    }
+    .gs-main h2 {
+        font-size: 18px;
+    }
+    #gsNav {
+        grid-row: 2;
+        display: flex;
+        padding: 6px 4px max(6px, env(safe-area-inset-bottom));
+        border: 0;
+        border-top: 1px solid var(--border);
+    }
+    #gsNav .gs-brand {
+        display: none;
+    }
+    .gs-tab .gs-short {
+        display: block;
+    }
+    .gs-tab .gs-wide {
+        display: none;
+    }
+    #groupSpace .gs-tab {
+        white-space: nowrap;
+        flex: 1 0 auto;
+        width: auto;
+        padding: 6px 4px;
+        gap: 5px;
+        margin: 0;
+        flex-direction: column;
+        font-size: 11px;
+        position: relative;
+    }
+    .gs-tab b {
+        position: absolute;
+        right: 5px;
+        top: 2px;
+        color: var(--accent);
+    }
+    #gsBody {
+        padding-block: 16px 24px;
+        scrollbar-gutter: auto;
+    }
+    #groupSpace :is(input:not([type="checkbox"]), select, textarea) {
+        font-size: 16px;
+    }
+    .gs-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .gs-identity .gs-avatar {
+        width: 48px;
+        height: 48px;
+        font-size: 20px;
+    }
+    .gs-identity strong {
+        font-size: 19px;
+    }
+    #groupSpace .gs-chart button {
+        font-size: 10px;
+    }
+    .group-start {
+        margin: 12px 10px 0;
+    }
+    .group-start button {
+        gap: 5px;
+        font-size: 13px;
+    }
+    #groupNotice {
+        bottom: calc(72px + env(safe-area-inset-bottom));
+    }
+}
+@media (max-width: 360px) {
+    #groupSpace .gs-tab {
+        font-size: 10px;
+        padding-inline: 2px;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    #groupSpace[open] {
+        animation: group-open 160ms ease-out;
+    }
+    @keyframes group-open {
+        from {
+            transform: translateY(5px);
+            opacity: 0;
+        }
+    }
+    .chat-item {
+        transition: background-color 140ms ease;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #groupSpace button,
+    .group-start button {
+        transition: none;
+    }
+}

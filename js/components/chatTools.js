@@ -1,3 +1,4 @@
+import { groupAction } from "../services/groups.js";
 import { chatAction, chatSnapshot, sendFile } from "../services/chatActions.js";
 import { initChatSearch, button, byId, el, forgetMedia, renderDetails } from "./chatDetails.js";
 import { initChatMenus } from "./chatMenus.js";
@@ -10,6 +11,7 @@ function explain(error) {
         invalid_poll: "Проверьте вопрос и варианты ответа.",
         invalid_media: "Не удалось прикрепить файл.",
         chat_blocked: "В этом чате нельзя отправлять сообщения.",
+        forward_disabled: "В этой группе отключена пересылка.",
         target_unavailable: "В выбранный чат нельзя переслать сообщение."
     })[error.message] || "Не удалось выполнить действие. Проверьте подключение и попробуйте ещё раз.";
 }
@@ -36,7 +38,7 @@ export function initChatTools(api) {
     }
 
     function header(chat) {
-        const key = JSON.stringify([chat.pins, chat.blocked, chat.canSend]);
+        const key = JSON.stringify([chat.pins, chat.blocked, chat.canSend,chat.mutedUntil,chat.rights]);
         if (key === lastHeader) return;
         lastHeader = key;
         const pin = chat.pins?.[0];
@@ -49,11 +51,12 @@ export function initChatTools(api) {
             if (chat.pins.length > 1) pins.append(button("Все · " + chat.pins.length, menus.pins));
         }
         const locked = chat.canSend === false;
+        byId("chatAttach").hidden = !!chat.rights && !chat.rights.some(r=>r==="media"||r==="poll");
         byId("messageFooter").hidden = locked;
         blocked.hidden = !locked;
         blocked.replaceChildren();
         if (locked) {
-            blocked.append(el("span", "", chat.blocked ? "Вы заблокировали пользователя" : "Отправка сообщений недоступна"));
+            blocked.append(el("span", "", chat.blocked ? "Вы заблокировали пользователя" : Date.parse(chat.mutedUntil)>Date.now() ? "Мут до "+new Date(chat.mutedUntil).toLocaleString("ru") : "Отправка сообщений недоступна"));
             if (chat.blocked) blocked.append(button("Разблокировать", menus.block));
         }
     }
@@ -120,12 +123,13 @@ export function initChatTools(api) {
         acting = true;
         if (dialog.open) menus.busy(true);
         try {
-            const result = action === "media"
+            const result = action === "remove_message" ? await groupAction(chat.id,action,args)
+                : action === "media"
                 ? await sendFile(chat.id, owner.id, args.file, args.text)
                 : await chatAction(chat.id, action, args);
             if (user() !== owner) return;
             if (result.message) api.receive(result.message);
-            if (["clear", "delete", "hide"].includes(action)) {
+            if (["clear", "delete", "hide", "remove_message"].includes(action)) {
                 if (chat === current()) {
                     version++;
                     if (action === "clear") chat.hasOlder = false;
@@ -210,5 +214,5 @@ export function initChatTools(api) {
     window.addEventListener("online", schedule);
     // Подстраховка на случай пропуска события Realtime.
     setInterval(schedule, 30000);
-    return { open, close, changed, read };
+    return { open, close, changed, read, refresh:schedule };
 }

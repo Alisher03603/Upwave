@@ -1,4 +1,5 @@
 
+import {symbol,quiet} from "./inboxMenu.js";
 import { chatTone } from "./chatIdentity.js";
 
 /* ==============================
@@ -33,7 +34,7 @@ function getNicknameInitial(nickname) {
 function renderAvatar(avatar, chat) {
     avatar.replaceChildren();
 
-    if (chat?.type === "group") {
+    if (chat?.type === "group" && !chat.avatarUrl) {
         avatar.textContent = getNicknameInitial(chat.name);
         return;
     }
@@ -157,9 +158,12 @@ export function renderChatList(
     chats.forEach(chat => {
         const item = document.createElement("button");
         item.type = "button";
-        item.dataset.tone = chatTone(chat.id);
+        item.dataset.tone = chat.accent || chatTone(chat.id);
 
         item.className = "chat-item";
+        const silent=quiet(chat)||chat.alerts==="silent";
+        item.classList.toggle("quiet",silent);
+        item.setAttribute("aria-haspopup","dialog");
         item.dataset.id = chat.id;
 
         const avatar = document.createElement("span");
@@ -192,15 +196,26 @@ export function renderChatList(
             message.title = chat.lastMessage;
         }
 
+        if(chat.saved)top.append(symbol("saved","Личный чат"));
+        if(chat.channel)top.append(symbol("channel","Канал"));
         top.append(name);
+        if(chat.slot)top.append(symbol("pin","Закреплено"));
+        if(silent)top.append(symbol("quiet","Без уведомлений"));
         if (drafts.has(chat.id)) {
             const label = document.createElement("span");
             label.className = "chat-draft";
             label.textContent = "Черновик";
             top.append(label);
         }
+        if (chat.requests) {
+            const badge = document.createElement("span");
+            badge.className = "chat-draft";
+            badge.textContent = "Заявки · " + chat.requests;
+            top.append(badge);
+        }
         top.append(time);
         bottom.append(message);
+        if(chat.marked&&!chat.unread)bottom.append(symbol("unread","Отмечено непрочитанным"));
         if (chat.unread > 0) {
             const badge = document.createElement("span");
             badge.className = "chat-unread";
@@ -249,6 +264,11 @@ export function renderChatList(
         const item = document.createElement("div");
 
         item.className = "search-message-item";
+        item.tabIndex = 0;
+        item.setAttribute("role","button");
+        item.onkeydown = e => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); item.click(); }
+        };
         item.dataset.messageId = message.id;
         item.dataset.chatId = message.chatId;
 
@@ -270,7 +290,7 @@ export function renderChatList(
 
         const chatType = document.createElement("span");
         chatType.className = "search-result-chat-type";
-        chatType.textContent =
+        chatType.textContent = chat.saved ? "Избранное" : chat.channel ? "Канал" :
             chat.type === "group"
                 ? "Групповой чат"
                 : "Личный чат";

@@ -1,6 +1,6 @@
 
 import { supabase } from "./supabase.js";
-import { applyLatest, initInbox, finishInboxSetup } from "./inbox.js";
+import { applyLatest, inboxIndex, applyPreferences } from "./inbox.js";
 
 /* ==============================
    НОРМАЛИЗАЦИЯ НИКНЕЙМА
@@ -125,6 +125,7 @@ export async function loadUserChats(userId) {
         throw new Error("Не удалось загрузить список чатов.");
     }
 
+    const prefs = await inboxIndex().catch(() => new Map());
     const chats = (data || []).map(chat => {
         const members = (chat.chat_members || [])
             .map(member => normalizeProfile(member.profiles))
@@ -136,7 +137,8 @@ export async function loadUserChats(userId) {
             .filter(Boolean);
 
         const isGroup = chat.type === "group";
-        const otherUser = otherMembers[0] || null;
+        const saved = prefs.get(chat.id)?.saved;
+        const otherUser = saved ? members.find(m=>m.id===userId) : otherMembers[0] || null;
 
         const nickname = isGroup
             ? ""
@@ -190,10 +192,10 @@ export async function loadUserChats(userId) {
             members
         };
         applyLatest(result, chat.messages[0]);
-        initInbox(result, userId);
+        result.unread = 0;
+        applyPreferences(result, prefs.get(chat.id));
         return result;
     });
-    finishInboxSetup(userId);
     return chats;
 }
 

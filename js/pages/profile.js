@@ -300,6 +300,7 @@ function edit(state) {
                 state.bannerFailed = false;
             }
             Object.assign(owner, saved);
+            document.dispatchEvent(new Event("upwave:profile-saved"));
             Object.assign(state.profile, saved);
             leaveEditor(state);
             feedback("Профиль сохранён");

@@ -41,7 +41,7 @@ export function scrollMessagesToBottom() {
    ОТКРЫТИЕ ЧАТА
 ============================== */
 
-export function openChat(chat) {
+export function openChat(chat, showGroup) {
     const welcome = document.getElementById("welcomeScreen");
     const messagesList = document.getElementById("messagesList");
     const messageFooter = document.getElementById("messageFooter");
@@ -52,7 +52,7 @@ export function openChat(chat) {
     const headerStatus = document.getElementById("headerStatus");
 
     welcome.hidden = true;
-    chatHeader.closest(".main-content").dataset.tone = chatTone(chat.id);
+    chatHeader.closest(".main-content").dataset.tone = chat.accent || chatTone(chat.id);
 
     chatHeader.hidden = false;
     messagesList.hidden = false;
@@ -62,7 +62,7 @@ export function openChat(chat) {
 
     headerAvatar.replaceChildren();
 
-    if (chat.avatarUrl && chat.type !== "group") {
+    if (chat.avatarUrl) {
         const image = document.createElement("img");
 
         image.src = chat.avatarUrl;
@@ -81,13 +81,22 @@ export function openChat(chat) {
     const canOpenProfile =
         chat.type !== "group" && Boolean(chat.userId);
 
+    const info = chatHeader.querySelector(".chat-header-info");
+    const group = (chat.saved || chat.type === "group") && Boolean(showGroup);
+    info.tabIndex = group || canOpenProfile ? 0 : -1;
+    info.setAttribute("role",group || canOpenProfile ? "button" : "group");
+    info.title = chat.saved ? "Мои материалы" : group ? "Открыть группу" : "Профиль";
+    info.onkeydown = event => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); info.click(); }
+    };
+    chatHeader.classList.toggle("group-header",group);
     chatHeader.classList.toggle(
         "profile-clickable",
         canOpenProfile
     );
 
     chatHeader.onpointerenter = canOpenProfile ? () => prepareProfile(chat.userId) : null;
-    chatHeader.onclick = canOpenProfile
+    chatHeader.onclick = group ? event => { if (!event.target.closest("button")) showGroup(); } : canOpenProfile
         ? (event) => {
             if (event.target.closest("button")) return;
 

@@ -7,6 +7,7 @@ const icons = {
     pin: "m14 3 7 7-3 1-5 5-1 4-8-8 4-1 5-5z M8 16l-5 5",
     trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
     block: "M5 5l14 14 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
+    group: "M3 20a6 6 0 0 1 12 0M9 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8M16 4a4 4 0 0 1 0 7m1 3q4 2 4 6",
     photo: "M3 4h18v16H3z M3 15l5-5 6 6 3-3 4 4 M16 8h.1",
     poll: "M5 20V10m7 10V4m7 16v-7"
 };
@@ -31,7 +32,7 @@ function field(label, maxLength) {
     return node;
 }
 
-export function initChatMenus({ current, chats, jump, run, notify }) {
+export function initChatMenus({ current, chats, jump, run, notify, showGroup }) {
     const dialog = byId("chatDialog");
     const body = byId("chatDialogBody");
     const error = byId("chatActionError");
@@ -107,8 +108,9 @@ export function initChatMenus({ current, chats, jump, run, notify }) {
         const chat = current();
         if (!chat) return;
         show("Действия чата");
+        if (chat.type === "group") body.append(option("group", "О группе", () => { close(); showGroup(chat); }));
         if (chat.pins?.length) body.append(option("pin", "Закреплённые сообщения", pins));
-        if (chat.type !== "group") {
+        if (!chat.saved && chat.type !== "group") {
             body.append(option("block", chat.blocked ? "Разблокировать" : "Заблокировать", block));
         }
         body.append(option("trash", "Очистить чат", () => confirm("Очистить чат?",
@@ -117,7 +119,7 @@ export function initChatMenus({ current, chats, jump, run, notify }) {
     };
 
     function forward(id, details) {
-        const targets = chats().filter(chat => chat !== current());
+        const targets = chats().filter(chat => chat !== current() && (!chat.removed || chat.lastMessageId)).sort((a,b)=>Number(!!b.saved)-Number(!!a.saved));
         const filter = field("Найти чат", 100);
         const list = el("div", "chat-targets");
         function update() {
@@ -160,12 +162,15 @@ export function initChatMenus({ current, chats, jump, run, notify }) {
                 show("Скопируйте выделенный текст", area);
                 area.select();
             }
-        }), option("forward", "Переслать", () => forward(id, details)));
-        if (allowed) body.append(option("pin", details.pinned ? "Открепить" : "Закрепить",
+        }));
+        if (chat.forwarding !== false) body.append(option("forward", "Переслать", () => forward(id, details)));
+        if (allowed && (!chat.rights || chat.rights.includes("pin"))) body.append(option("pin", details.pinned ? "Открепить" : "Закрепить",
             () => run(details.pinned ? "unpin" : "pin", { id })));
         body.append(option("trash", "Удалить", () => {
             show("Удалить сообщение?", el("p", "chat-quote", item.text),
                 button("Удалить у меня", () => run("hide", { id }), "chat-secondary"));
+            if (!item.own && chat.rights?.includes("moderate")) body.append(button("Удалить для всех как модератор",
+                () => run("remove_message", {id}), "chat-primary destructive"));
             if (item.own) body.append(button("Удалить у всех", () => run("delete", { id }), "chat-primary destructive"));
             body.append(button("Отмена", close, "chat-secondary"));
         }, true));
@@ -219,6 +224,16 @@ export function initChatMenus({ current, chats, jump, run, notify }) {
         if (!file) return;
         error.textContent = checkFile(file);
         if (error.textContent) return;
+        if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+            if (!/\.(txt|pdf|zip)$/i.test(file.name) || file.name.length>180) {
+                error.textContent="Проверьте имя и расширение документа.";
+                return;
+            }
+            show("Отправить файл", el("p","chat-quote",file.name),
+                el("p","",Math.ceil(file.size / 1024)+" КБ"),
+                button("Отправить",()=>run("media",{file,text:""}),"chat-primary"));
+            return;
+        }
         const photo = file.type.startsWith("image/");
         const media = el(photo ? "img" : "video", "chat-preview");
         const caption = field("Подпись к файлу", 1000);
@@ -252,9 +267,11 @@ export function initChatMenus({ current, chats, jump, run, notify }) {
             preview(input.files[0]);
             input.value = "";
         };
-        show("Добавить в чат", input, option("photo", "Фото или видео", () => input.click()),
-            option("poll", "Создать опрос", createPoll),
-            el("p", "", "До 25 МБ · JPG, PNG, WebP, MP4, WebM или MOV"));
+        const rights=current().rights;
+        show("Добавить в чат", input);
+        if (!rights || rights.includes("media")) body.append(option("photo", "Медиа или документ", () => input.click()),
+            el("p", "", "До 25 МБ · JPG, PNG, WebP, MP4, WebM, MOV, PDF, TXT или ZIP"));
+        if (!rights || rights.includes("poll")) body.append(option("poll", "Создать опрос", createPoll));
     };
 
     function view(url) {

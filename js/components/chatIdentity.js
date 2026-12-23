@@ -10,8 +10,9 @@ export function chatTone(id) {
 }
 
 export function chatSubtitle(chat) {
+    if (chat.saved) return "Личные материалы · Открыть коллекцию";
     if (chat.type !== "group") return chat.username ? "@" + chat.username : "";
-    const count = chat.members?.length;
+    const count = chat.groupCount ?? chat.members?.length;
     if (!count) return chat.status || "Групповой чат";
     const form = memberForms.select(count);
     const noun = { one: "участник", few: "участника" }[form] || "участников";

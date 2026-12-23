@@ -1,6 +1,9 @@
 
+import { initGroups } from "./components/groupSpace.js";
+import { groupIndex } from "./services/groups.js";
 import { initChatTools } from "./components/chatTools.js";
 import { renderChatList } from "./components/chatList.js";
+import {initInboxMenu,quiet} from "./components/inboxMenu.js";
 import { markRead, refreshInbox, setPreview } from "./services/inbox.js";
 import { initMenu } from "./components/menu.js";
 import { initNewChat } from "./components/newChat.js";
@@ -443,6 +446,7 @@ function startRealtimeMessages() {
             if (version !== realtimeVersion) return;
             const known = new Set(userChats.map(chat => chat.id));
             userChats.push(...chats.filter(chat => !known.has(chat.id)));
+            syncGroups();
             refreshChatSummaries(true);
             updateChatList();
         } catch (error) {
@@ -539,6 +543,7 @@ function startRealtimeMessages() {
         // Обновляем последнее сообщение.
         if (!isOwn && String(chat.lastMessageId) !== String(message.id)) {
             chat.unread++;
+            announceGroup(chat, newMessage);
         }
         setPreview(chat, newMessage);
 
@@ -555,6 +560,28 @@ function startRealtimeMessages() {
         updateChatList();
     };
 
+    let checking = false;
+    async function checkLatest() {
+        const chat = activeChat;
+        const request = chatLoadRequest;
+        if (checking || !chat || !currentUser || chat.loadingOlder ||
+            document.getElementById("messageInput").disabled) return;
+        checking = true;
+        try {
+            // Compare with rendered history, not the sidebar preview which updates independently.
+            const { data, error } = await supabase.from("messages").select("id")
+                .eq("chat_id", chat.id).order("created_at", {ascending:false})
+                .order("id", {ascending:false}).limit(1);
+            if (error || version !== realtimeVersion || activeChat !== chat || request !== chatLoadRequest) return;
+            const last = chat.messages.findLast(m => !m.pending && !m.failed);
+            if (data[0]?.id !== last?.id || chat.needsSync) {
+                await syncOpenChat(version, chat, request);
+            }
+        } finally {
+            checking = false;
+        }
+    }
+
     stopRealtimeMessages = subscribeToMessages(
         receiveMessage,
 
@@ -568,8 +595,13 @@ function startRealtimeMessages() {
             }
         },
         event => {
-            if (version === realtimeVersion && currentUser) chatTools.changed(event);
-        }
+            if (version === realtimeVersion && currentUser) {
+                if(event?.kind==="inbox") return refreshChatSummaries(true);
+                chatTools.changed(event);
+                if (event?.kind === "group") syncGroups();
+            }
+        },
+        checkLatest
     );
 }
 
@@ -640,6 +672,8 @@ async function showMessenger(authUser) {
     }
 
     if (currentUser?.id !== profileResponse.id) {
+        if (groups.opened()) groups.close();
+        groupNotice.hidden = true;
         chatDrafts.clear();
         document.getElementById("messageInput").value = "";
     }
@@ -690,6 +724,8 @@ async function showMessenger(authUser) {
     // Запускаем подписку после загрузки чатов.
     refreshChatSummaries();
     startRealtimeMessages();
+    syncGroups();
+    groups.fromLink();
 }
 
 /* ==============================
@@ -712,6 +748,11 @@ function initMobileNavigation() {
     });
 
     window.addEventListener("popstate", () => {
+        if (groups.opened()) {
+            groups.close();
+            if (activeChat && isMobileView()) history.pushState({ upwaveChat: true }, "");
+            return;
+        }
         if (handleProfileBack()) return;
         if (ignoreNextPopState) {
             ignoreNextPopState = false;
@@ -807,6 +848,8 @@ historyList.addEventListener("click", async event => {
 async function selectChat(chat, targetMessageId = null) {
     if (!chat) return;
 
+    // Only an explicit visit consumes a reminder set on another device.
+    chat.consumeReminder = Boolean(chat.marked);
     const wasChatOpen = Boolean(activeChat);
 
     const hasDraftChange = switchDraft(chat);
@@ -840,7 +883,7 @@ async function selectChat(chat, targetMessageId = null) {
             message => String(message.id) === String(targetMessageId)
         );
 
-    openChat(chat);
+    renderHeader(chat);
     chatTools.open(chat);
 
     document.querySelector(".app").classList.add("chat-open");
@@ -971,7 +1014,7 @@ function scrollToSearchMessage(messageId) {
 
         messagesArea.scrollTo({
             top: Math.max(0, targetPosition),
-            behavior: "smooth"
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
         });
 
         target.classList.add("search-message-highlight");
@@ -1007,10 +1050,49 @@ function selectSearchMessage(message) {
    ОБНОВЛЕНИЕ СПИСКА ЧАТОВ
 ============================== */
 
+document.addEventListener("upwave:profile-saved", () => {
+    const saved = userChats.find(chat => chat.saved);
+    if (!saved || !currentUser) return;
+    saved.avatarUrl = currentUser.avatarUrl;
+    if (activeChat === saved) renderHeader(saved);
+    updateChatList();
+});
+const inboxMenu=initInboxMenu({
+    chats:()=>userChats, jump:selectChat, redraw:()=>updateChatList(),
+    async changed(chat, action){
+        if(action==="leave") return removeGroup(chat.id);
+        if(["remove","unread","clear","archive"].includes(action) && activeChat===chat)closeChat();
+        if(action==="remove"||action==="clear"){
+            chat.messages=[];
+            chat.messagesLoadedAt=null;
+            chat.needsSync=true;
+            setPreview(chat,null);
+            displayedSearchMessages=displayedSearchMessages.filter(m=>m.chatId!==chat.id);
+            if(action==="remove")chat.removed=true;
+        }
+        await refreshChatSummaries(true);
+    }
+});
 function refreshChatSummaries(refreshLatest = false) {
     const owner = currentUser;
-    refreshInbox(userChats, owner.id, () => {
-        if (currentUser === owner) updateChatList();
+    if (!owner) return;
+    const savedAvatar=activeChat?.avatarUrl;
+    const open=activeChat;
+    const cleared=open?.cleared;
+    return refreshInbox(userChats, owner.id, () => {
+        if (currentUser !== owner) return;
+        if(open && activeChat===open){
+            if(open.saved && savedAvatar!==open.avatarUrl)renderHeader(open);
+            if(open.cleared && cleared!==open.cleared){
+                if(open.removed && !open.lastMessageId)closeChat();
+                else selectChat(open);
+            }
+        }
+        displayedSearchMessages=displayedSearchMessages.filter(m=>{
+            const c=userChats.find(c=>c.id===m.chatId);
+            return c && (!c.cleared || Date.parse(m.createdAt)>Date.parse(c.cleared));
+        });
+        updateChatList();
     }, refreshLatest).catch(error => console.warn("Ошибка обновления диалогов", error));
 }
 
@@ -1024,9 +1106,13 @@ function scheduleReadCheck() {
         if (!chat || document.hidden || !document.hasFocus() || document.getElementById("profileOverlay").open || !readingArea.clientHeight ||
             document.getElementById("messageInput").disabled) return;
         const last = historyList.lastElementChild;
+        if (!last && chat.marked && !chat.lastMessageId) {
+            if (markRead(chat)) updateChatList();
+            return;
+        }
         if (!last || last.dataset.messageId !== String(chat.lastMessageId)) return;
         if (readingArea.scrollHeight - readingArea.scrollTop - readingArea.clientHeight > 4) return;
-        if (document.getElementById("chatDialog").open) return;
+        if (document.querySelector("dialog[open]") || groups.opened()) return;
         chatTools.read(chat);
         if (markRead(chat)) updateChatList();
     });
@@ -1053,10 +1139,12 @@ function updateChatList(
     userChats.sort((a, b) =>
         Date.parse(b.lastMessageAt || b.created_at) - Date.parse(a.lastMessageAt || a.created_at)
     );
+    inboxMenu.closeMissing();
+    const {rows,messages,empty}=inboxMenu.filter(displayedChats,displayedSearchMessages);
     renderChatList(
-        displayedChats,
+        rows,
         selectChat,
-        displayedSearchMessages,
+        messages,
         selectSearchMessage,
         userChats,
         chatDrafts
@@ -1065,7 +1153,13 @@ function updateChatList(
     const chatCount = document.getElementById("chatCount");
 
     if (chatCount) {
-        chatCount.textContent = displayedChats.length;
+        chatCount.textContent = rows.length;
+        if(!rows.length&&!messages.length){
+            const hint=document.createElement("p");
+            hint.className="ib-empty";
+            hint.textContent=empty;
+            document.getElementById("chatList").append(hint);
+        }
     }
 
     if (activeChat) {
@@ -1095,9 +1189,11 @@ async function writeFromProfile(userId, stillOpen) {
 
 async function handleChatCreated({ id }, stillOpen = () => true) {
     const updatedChats = await loadUserChats(currentUser.id);
+    syncVersion++;
     if (!stillOpen()) return;
 
     userChats.splice(0, userChats.length, ...updatedChats);
+    syncGroups();
     refreshChatSummaries();
 
     const searchInput = document.getElementById("searchInput");
@@ -1189,7 +1285,11 @@ function initMessages() {
             );
 
             if (messageIndex !== -1) {
-                selectedChat.messages[messageIndex] = savedMessage;
+                if (selectedChat.messages.some(m => m.id === savedMessage.id)) {
+                    selectedChat.messages.splice(messageIndex, 1);
+                } else {
+                    selectedChat.messages[messageIndex] = savedMessage;
+                }
             }
 
             selectedChat.messagesLoadedAt = Date.now();
@@ -1435,6 +1535,8 @@ window.addEventListener("offline", () => {
 
 supabase.auth.onAuthStateChange(event => {
     if (event === "SIGNED_OUT") {
+        groups.close();
+        groupNotice.hidden = true;
         chatTools.close();
         historyList.replaceChildren();
         chatDrafts.clear();
@@ -1444,6 +1546,7 @@ supabase.auth.onAuthStateChange(event => {
         stopRealtimeSubscription();
 
         activeChat = null;
+        inboxMenu.reset();
         currentUser = null;
         userChats = [];
 
@@ -1464,6 +1567,7 @@ const chatTools = initChatTools({
     chats: () => userChats,
     user: () => currentUser,
     jump: selectChat,
+    showGroup: chat => groups.show(chat),
     receive: row => receiveMessage?.(row),
     scheduleReadCheck,
     invalidate(chat) {
@@ -1495,5 +1599,109 @@ const chatTools = initChatTools({
 });
 document.getElementById("chatDialog").addEventListener("close", scheduleReadCheck);
 
+const groups = initGroups({
+    user: () => currentUser,
+    current: () => activeChat,
+    created: handleChatCreated,
+    jump: selectChat,
+    remove: removeGroup,
+    sync: syncGroups
+});
+document.getElementById("groupSpace").addEventListener("close",scheduleReadCheck);
+const groupNotice = document.getElementById("groupNotice");
+let groupTimer;
+let syncVersion = 0;
+
+function removeGroup(id) {
+    if (groups.group()?.id === id) groups.close();
+    if (activeChat?.id === id) {
+        closeChat();
+        historyList.replaceChildren();
+    }
+    chatDrafts.delete(id);
+    userChats = userChats.filter(c => c.id !== id);
+    updateChatList(displayedChats.filter(c => c.id !== id), displayedSearchMessages.filter(m => m.chatId !== id));
+    if (!document.getElementById("searchInput").value) updateChatList(userChats, []);
+    groupNotice.hidden = true;
+}
+
+// Refresh membership even when Realtime no longer permits the removed member to receive events.
+async function syncGroups() {
+    const user = currentUser;
+    if (!user || document.hidden || document.getElementById("app").hidden) return;
+    const version = ++syncVersion;
+    const known = Object.fromEntries(userChats.filter(c => c.groupRevision).map(c => [c.id,c.groupRevision]));
+    try {
+        const index = await groupIndex(known);
+        if (user !== currentUser || version !== syncVersion) return;
+        const ids = new Set(index.map(g => g.id));
+        const changed = index.some(g => !userChats.some(c => c.id === g.id) || (known[g.id] && known[g.id] !== g.revision));
+        const fresh = changed ? await loadUserChats(user.id).catch(() => []) : [];
+        if (user !== currentUser || version !== syncVersion) return;
+        for (const c of userChats) {
+            if (c.type === "group" && !ids.has(c.id)) removeGroup(c.id);
+        }
+        let redraw = false;
+        for (const g of index) {
+            let c = userChats.find(c => c.id === g.id);
+            const latest = fresh.find(c => c.id === g.id);
+            if (!c && latest) { c = latest; userChats.push(c); }
+            if (!c) continue;
+            if (latest) c.members = latest.members;
+            if (c.groupRevision === g.revision && c.alerts === g.alerts &&
+                JSON.stringify(c.rights) === JSON.stringify(g.rights)) continue;
+            Object.assign(c, {groupRevision:g.revision, alerts:g.alerts, rights:g.rights,
+                forwarding:g.forwarding, groupCount:g.count, name:g.name, accent:g.accent, requests:g.requests, mutedUntil:g.muted});
+            if ("avatar" in g) c.avatarUrl = g.avatar;
+            if (activeChat === c) {
+                renderHeader(c);
+                chatTools.refresh();
+            }
+            redraw = true;
+        }
+        if (redraw) {
+            refreshChatSummaries();
+            if (!document.getElementById("searchInput").value.trim()) updateChatList(userChats,[]);
+            else updateChatList();
+        }
+    } catch (e) {
+        console.warn("Не удалось обновить группы", e.code || e.message);
+    }
+}
+function announceGroup(chat, message) {
+    if (chat.saved || quiet(chat) || chat === activeChat || (chat.type==="group" && (!chat.alerts || chat.alerts==="silent")) || document.hidden) return;
+    if (chat.alerts === "mentions" && !message.text.toLowerCase().split(/[^@a-z0-9_]+/).includes("@"+currentUser.username.toLowerCase())) return;
+    groupNotice.textContent = chat.name + " · " + message.author + ": " + message.text.slice(0,100);
+    groupNotice.hidden = false;
+    groupNotice.onclick = () => {
+        groupNotice.hidden = true;
+        if (userChats.includes(chat)) selectChat(chat,message.id);
+    };
+    clearTimeout(groupTimer);
+    groupTimer = setTimeout(() => { groupNotice.hidden = true; },5000);
+}
+function renderHeader(chat) {
+    openChat(chat, () => chat.saved ? inboxMenu.collection(chat) : groups.show(chat));
+    if (chat.canSend === false) document.getElementById("messageFooter").hidden = true;
+}
+document.addEventListener("visibilitychange",syncGroups);
+window.addEventListener("online",syncGroups);
+setInterval(syncGroups,30000);
+document.addEventListener("keydown", event => {
+    if (!currentUser || event.defaultPrevented || document.querySelector("dialog[open]") ||
+        !document.getElementById("newChatOverlay").hidden) return;
+    if ((event.ctrlKey || event.metaKey) && event.code === "KeyK") {
+        event.preventDefault();
+        if (isMobileView() && activeChat) closeChat();
+        document.getElementById("searchInput").focus();
+    } else if (event.key === "Escape" && activeChat && !document.getElementById("chatSearch").hidden) {
+        document.getElementById("closeChatSearch").click();
+        document.getElementById("messageInput").focus();
+    }
+});
+
+setInterval(()=>{
+    if(currentUser && !document.hidden && navigator.onLine) refreshChatSummaries(true);
+},30000);
 initAuth(showMessenger);
 checkSession();

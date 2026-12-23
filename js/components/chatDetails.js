@@ -175,7 +175,19 @@ export function renderDetails(row, details, chat, act, view) {
     ].filter(Boolean);
     if (labels.length) bubble.before(el("small", "message-kind", labels.join(" · ")));
     if (details.kind === "poll") bubble.append(poll(details, enabled, act));
-    if (details.path && !bubble.querySelector(".chat-media")) {
+    if (details.kind === "file" && !bubble.querySelector(".chat-download")) {
+        const download = button("Скачать файл", async () => {
+            download.disabled = true;
+            try {
+                const link = el("a");
+                link.href = await signAttachment(details.path,details.name || true);
+                if (download.isConnected) link.click();
+                download.textContent = "Скачать файл";
+            } catch { download.textContent = "Повторить скачивание"; }
+            finally { download.disabled = false; }
+        }, "chat-download");
+        bubble.append(download);
+    } else if (details.kind !== "file" && details.path && !bubble.querySelector(".chat-media")) {
         const frame = el("div", "chat-media");
         bubble.prepend(frame);
         pendingMedia.set(frame, () => loadMedia(frame, details, view));
