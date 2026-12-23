@@ -1250,6 +1250,16 @@ async function handleChatCreated({ id }, stillOpen = () => true) {
 function initMessages() {
     const form = document.getElementById("messageForm");
     const input = document.getElementById("messageInput");
+    const sendButton = form.querySelector(".send-button");
+
+    // Keep the input focused when the send button is tapped on touch devices.
+    // Moving focus to the button is what makes the virtual keyboard disappear.
+    sendButton?.addEventListener("pointerdown", event => {
+        if (isMobileView()) {
+            event.preventDefault();
+            input.focus({ preventScroll: true });
+        }
+    });
 
     form.addEventListener("submit", async event => {
         event.preventDefault();
@@ -1257,6 +1267,8 @@ function initMessages() {
         const text = input.value.trim();
 
         if (!text || !activeChat || input.disabled || activeChat.canSend === false) return;
+
+        if (isMobileView()) input.focus({ preventScroll: true });
 
         const selectedChat = activeChat;
         const senderId = currentUser.id;
