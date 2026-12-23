@@ -54,7 +54,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 create function upwave_shield.config() returns jsonb
-language sql stable security definer set search_path = 'upwave_shield,pg_catalog' as $$
+language sql stable security definer set search_path = upwave_shield,pg_catalog as $$
     select to_jsonb(s) - 'updated_by' from upwave_shield.settings s where id
 $$;
 
@@ -121,7 +121,7 @@ $$;
 revoke all on function upwave_shield.enforce(text,uuid,text) from public,anon,authenticated;
 
 create function upwave_shield.message_guard() returns trigger
-language plpgsql security definer set search_path = 'upwave_shield,public,pg_catalog' as $$
+language plpgsql security definer set search_path = upwave_shield,public,pg_catalog as $$
 declare fingerprint text;
 begin
     if auth.uid() is null or new.sender_id is distinct from auth.uid() then raise exception 'shield_auth_required'; end if;
@@ -149,7 +149,7 @@ create trigger upwave_shield_message_guard before insert on public.messages
 for each row execute function upwave_shield.message_guard();
 
 create function upwave_shield.group_guard() returns trigger
-language plpgsql security definer set search_path = 'upwave_shield,public,pg_catalog' as $$
+language plpgsql security definer set search_path = upwave_shield,public,pg_catalog as $$
 begin
     if new.type::text='group' and auth.uid() is not null then perform upwave_shield.enforce('group_rate'); end if;
     return new;
@@ -160,7 +160,7 @@ create trigger upwave_shield_group_guard before insert on public.chats
 for each row execute function upwave_shield.group_guard();
 
 create function upwave_shield.upload_guard() returns trigger
-language plpgsql security definer set search_path = 'upwave_shield,public,pg_catalog' as $$
+language plpgsql security definer set search_path = upwave_shield,public,pg_catalog as $$
 begin
     if new.bucket_id='upwave-chat' and auth.uid() is not null then
         if coalesce((new.metadata->>'size')::bigint,0) > 26214400 then raise exception 'shield_file_too_large'; end if;
@@ -174,7 +174,7 @@ create trigger upwave_shield_upload_guard before insert on storage.objects
 for each row execute function upwave_shield.upload_guard();
 
 create function upwave_shield.update_settings(p_values jsonb) returns jsonb
-language plpgsql security definer set search_path = 'upwave_shield,public,pg_catalog' as $$
+language plpgsql security definer set search_path = upwave_shield,public,pg_catalog as $$
 begin
     if not upwave_shield.is_owner() then raise exception 'access_denied'; end if;
     update settings set enabled=coalesce((p_values->>'enabled')::boolean,enabled),
@@ -215,7 +215,7 @@ revoke all on function public.upwave_search_messages(text,uuid,integer) from pub
 grant execute on function public.upwave_search_messages(text,uuid,integer) to authenticated;
 
 create function upwave_shield.metrics() returns jsonb
-language plpgsql security definer set search_path = 'upwave_shield,public,pg_catalog' as $$
+language plpgsql security definer set search_path = upwave_shield,public,pg_catalog as $$
 declare db_bytes bigint; storage_bytes bigint; storage_known boolean; s upwave_shield.settings%rowtype;
 begin
     if not upwave_shield.is_owner() then raise exception 'access_denied'; end if;
@@ -235,7 +235,7 @@ begin
 end;
 $$;
 create function upwave_shield.recent_events(p_limit integer default 50) returns jsonb
-language sql security definer set search_path='upwave_shield,public,pg_catalog' as $$
+language sql security definer set search_path=upwave_shield,public,pg_catalog as $$
     select case when upwave_shield.is_owner() then coalesce(jsonb_agg(to_jsonb(e) order by e.created_at desc),'[]'::jsonb)
         else '[]'::jsonb end from (select * from upwave_shield.events order by created_at desc limit least(greatest(p_limit,1),200)) e
 $$;
