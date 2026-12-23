@@ -5,15 +5,10 @@ export function initMenu(currentUser) {
     const button = document.getElementById("menuButton");
     const popup = document.getElementById("menuPopup");
     const profileButton = document.getElementById("profileButton");
-    const inviteManagerButton = document.getElementById("inviteManagerButton");
 
     // Меню доступно всем пользователям
     button.hidden = false;
 
-    // Управление приглашениями доступно только владельцу
-    const isOwner = currentUser?.role === "owner";
-
-    inviteManagerButton.hidden = !isOwner;
 
     function closeMenu() {
         popup.hidden = true;

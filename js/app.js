@@ -4,7 +4,6 @@ import { renderChatList } from "./components/chatList.js";
 import { markRead, refreshInbox, setPreview } from "./services/inbox.js";
 import { initMenu } from "./components/menu.js";
 import { initNewChat } from "./components/newChat.js";
-import { initInviteManager } from "./components/inviteManager.js";
 
 import {
     openChat,
@@ -56,8 +55,6 @@ let ignoreNextPopState = false;
 let connectionScreen = null;
 let sessionCheckPromise = null;
 
-// Состояние административного доступа к Upwave.
-let maintenanceAdminUnlocked = false;
 
 // Состояние главного поиска.
 let displayedChats = [];
@@ -316,10 +313,7 @@ function hideConnectionScreen() {
 
 async function checkMaintenanceAccess(authUser = null) {
 
-    if (maintenanceAdminUnlocked) {
-        hideMaintenanceScreen();
-        return false;
-    }
+
 
     const status = await getMaintenanceStatus(
         authUser?.id || null
@@ -343,11 +337,6 @@ async function checkMaintenanceAccess(authUser = null) {
             () => {
                 checkSession();
             },
-
-            () => {
-                maintenanceAdminUnlocked = true;
-                checkSession();
-            }
         );
 
         document.body.classList.add("app-ready");
@@ -1271,7 +1260,6 @@ function initApp() {
     initTheme();
 
     initMenu(currentUser);
-    initInviteManager(currentUser);
 
     initMobileNavigation();
 

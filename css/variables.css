@@ -1,32 +1,109 @@
+/* ========================================
+   UPWAVE — DESIGN TOKENS
+   Тёплый графит / терракота / айвори
+======================================== */
 
 :root {
-    --accent: #36c5d6;
-    --accent-hover: #28aabb;
+    color-scheme: dark;
 
-    --bg: #101820;
-    --sidebar: #141f28;
-    --surface: #1b2933;
-    --surface-hover: #22323d;
+    /* Поверхности */
+    --bg: #181b19;
+    --sidebar: #202320;
+    --surface: #2b2f2c;
+    --surface-hover: #343936;
 
-    --text: #f1f5f7;
-    --text-secondary: #91a1ab;
+    /* Текст */
+    --text: #f0eee8;
+    --text-secondary: #bcbeb6;
+    --text-muted: #a0a49c;
 
-    --border: rgba(255, 255, 255, 0.07);
+    /* Акцент */
+    --accent: #e6a17b;
+    --accent-hover: #efb18e;
+    --accent-soft: rgba(230, 161, 123, 0.13);
+    --accent-contrast: #2c1b13;
 
-    --success: #42cf91;
+    --tone: var(--accent);
+    --ink: var(--accent);
+    --wash: var(--accent-soft);
+    --edge: color-mix(in srgb, var(--accent) 32%, transparent);
+    --incoming: var(--surface);
+    --outgoing: #49362c;
 
+    /* Границы */
+    --border: rgba(239, 234, 224, 0.085);
+    --border-strong: rgba(239, 234, 224, 0.15);
+
+    /* Состояния */
+    --success: #85b397;
+    --danger: #f39287;
+    --warning: #d3a66d;
+
+    /* Совместимость со старыми стилями */
+    --background: var(--bg);
+    --hover: var(--surface-hover);
+    --border-color: var(--border);
+
+    /* Форма */
     --radius: 12px;
-    --sidebar-width: 340px;
+    --radius-sm: 8px;
+    --radius-lg: 15px;
+    --radius-xl: 19px;
+    --sidebar-width: clamp(332px, 26vw, 390px);
+    --header-height: 68px;
+    --chat-width: 850px;
+
+    /* Типографика */
+    --font-main: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
+
+    /* Тени и движение */
+    --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.13);
+    --shadow-popup: 0 16px 45px rgba(0, 0, 0, 0.25);
+    --transition-fast: 140ms ease;
+    --transition-normal: 190ms ease;
 }
 
 [data-theme="light"] {
-    --bg: #f2f5f7;
-    --sidebar: #ffffff;
-    --surface: #edf2f5;
-    --surface-hover: #e3ebef;
+    color-scheme: light;
 
-    --text: #192832;
-    --text-secondary: #71818b;
+    --bg: #f5f3ee;
+    --sidebar: #fffefa;
+    --surface: #f0eee9;
+    --surface-hover: #e8e5de;
 
-    --border: rgba(0, 0, 0, 0.08);
+    --text: #292c27;
+    --text-secondary: #5c605a;
+    --text-muted: #686b64;
+
+    --accent: #944e30;
+    --accent-hover: #803f26;
+    --accent-soft: rgba(159, 96, 64, 0.10);
+    --accent-contrast: #ffffff;
+    --incoming: var(--sidebar);
+    --outgoing: #f4e1d4;
+
+    --border: rgba(45, 43, 36, 0.085);
+    --border-strong: rgba(45, 43, 36, 0.15);
+
+    --success: #397c59;
+    --danger: #b84d49;
+    --warning: #986d32;
+
+    --shadow-soft: 0 4px 16px rgba(60, 48, 35, 0.055);
+    --shadow-popup: 0 16px 45px rgba(60, 48, 35, 0.13);
+}
+
+/* Цвет инициалов совпадает в списке и в шапке открытого чата. */
+[data-tone="lagoon"] { --avatar-hue: #449a98; }
+[data-tone="mint"] { --avatar-hue: #75a36e; }
+[data-tone="iris"] { --avatar-hue: #9b86c8; }
+[data-tone="sky"] { --avatar-hue: #6998c6; }
+[data-tone="apricot"] { --avatar-hue: #d88b60; }
+
+@media (max-width: 700px) {
+    :root { --header-height: 62px; }
+}
+
+@media (max-height: 480px) {
+    :root { --header-height: 54px; }
 }

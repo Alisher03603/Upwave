@@ -58,14 +58,6 @@ select {
 
 /* ТЕМА */
 
-.theme-button svg {
-    transition: transform 0.3s ease;
-}
-
-.theme-button:hover svg {
-    transform: rotate(25deg);
-}
-
 /* ВЫПАДАЮЩЕЕ МЕНЮ */
 
 .menu-popup {
@@ -120,7 +112,7 @@ select {
 }
 
 .avatar-cyan {
-    background: rgba(54, 197, 214, 0.16);
+    background: var(--accent-soft);
     color: var(--accent);
 }
 
@@ -165,8 +157,8 @@ select {
 }
 
 .chat-item.active {
-    background: rgba(54, 197, 214, 0.10);
-    border-color: rgba(54, 197, 214, 0.12);
+    background: var(--accent-soft);
+    border-color: var(--accent-soft);
 }
 
 .chat-item .avatar {
@@ -252,10 +244,6 @@ select {
     transition: transform 0.2s ease;
 }
 
-.header-icon:hover svg {
-    transform: scale(1.08);
-}
-
 /* ==============================
    НИЖНЯЯ ПАНЕЛЬ
 ============================== */
@@ -310,7 +298,7 @@ select {
 
 .message-form:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(54, 197, 214, 0.08);
+    box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* ПОЛЕ ВВОДА */
@@ -347,7 +335,7 @@ select {
     border: none;
     border-radius: 12px;
     background: var(--accent);
-    color: #ffffff;
+    color: var(--accent-contrast);
     font-size: 22px;
     cursor: pointer;
     transition: background 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
@@ -355,7 +343,6 @@ select {
 
 .send-button:hover:not(:disabled) {
     background: var(--accent-hover);
-    transform: scale(1.04);
 }
 
 .send-button:disabled {
@@ -371,8 +358,9 @@ select {
     cursor: pointer;
 }
 
-.profile-clickable:hover {
-    opacity: 0.75;
+.profile-clickable:not(.chat-header):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 /* ==============================
@@ -401,7 +389,7 @@ select {
     height: 23px;
     padding: 0 7px;
     border-radius: 7px;
-    background: rgba(54, 197, 214, 0.13);
+    background: var(--accent-soft);
     color: var(--accent);
     font-size: 11px;
     font-weight: 700;
@@ -429,7 +417,7 @@ select {
 
 .search-message-item:hover {
     background: var(--surface-hover);
-    border-color: rgba(54, 197, 214, 0.4);
+    border-color: var(--accent-soft);
 }
 
 .search-message-item:active {
@@ -453,7 +441,7 @@ select {
     height: 37px;
     flex-shrink: 0;
     border-radius: 11px;
-    background: rgba(54, 197, 214, 0.13);
+    background: var(--accent-soft);
     color: var(--accent);
     font-size: 13px;
     font-weight: 700;
@@ -478,13 +466,13 @@ select {
 
 .search-result-chat-type {
     color: var(--text-secondary);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .search-message-time {
     flex-shrink: 0;
     color: var(--text-secondary);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 /* БЛОК НАЙДЕННОГО СООБЩЕНИЯ */
@@ -502,7 +490,7 @@ select {
 
 .search-result-label {
     color: var(--accent);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 750;
     letter-spacing: 0.65px;
     text-transform: uppercase;
@@ -616,14 +604,14 @@ select {
 
 .search-text-highlight {
     display: inline;
-    padding: 0 !important;
+    padding: 0;
     margin: 0;
-    background: transparent !important;
-    color: inherit !important;
+    background: var(--accent-soft);
+    color: var(--accent);
     font: inherit;
     font-weight: 750;
     text-decoration: underline;
-    text-decoration-color: #36c5d6;
+    text-decoration-color: var(--accent);
     text-decoration-thickness: 2px;
     text-underline-offset: 3px;
     border: none;

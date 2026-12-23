@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <meta name="theme-color" content="#101820">
+    <meta name="theme-color" content="#191C1A">
     <meta name="description" content="Приватный мессенджер">
 
     <title>Upwave</title>
@@ -20,7 +20,6 @@
     <link rel="stylesheet" href="css/profile.css">
     <link rel="stylesheet" href="css/auth.css">
     <link rel="stylesheet" href="css/new-chat.css">
-    <link rel="stylesheet" href="css/invite-manager.css">
     <link rel="stylesheet" href="css/maintenance.css">
     <link rel="stylesheet" href="css/identity.css">
     <link rel="stylesheet" href="css/chat-tools.css">
@@ -40,7 +39,13 @@
     <section class="auth-screen" id="authScreen">
 
         <div class="auth-card">
-            <h1 class="wave-brand"><img src="upwave.svg" alt="" width="44" height="44">Upwave</h1>
+
+            <h1 class="wave-brand">
+                <img src="upwave.svg" alt="" width="44" height="44">
+                <span>Upwave</span>
+            </h1>
+
+            <!-- ВХОД -->
 
             <form class="auth-form" id="loginForm">
 
@@ -54,6 +59,7 @@
 
                     <div class="auth-username-wrapper">
                         <span aria-hidden="true">@</span>
+
                         <input type="text" id="loginUsername" placeholder="Cactus" minlength="4" maxlength="20"
                             autocomplete="username" required>
                     </div>
@@ -63,6 +69,7 @@
                     <span>Пароль</span>
 
                     <div class="auth-password-wrapper">
+
                         <input type="password" id="loginPassword" placeholder="Введи пароль"
                             autocomplete="current-password" required>
 
@@ -74,6 +81,7 @@
                                 <circle cx="12" cy="12" r="3" />
                             </svg>
                         </button>
+
                     </div>
                 </label>
 
@@ -85,31 +93,77 @@
 
                 <p class="auth-switch">
                     Нет аккаунта?
-                    <button type="button" id="showRegister">Создать аккаунт</button>
+                    <button type="button" id="showRegister">
+                        Создать аккаунт
+                    </button>
                 </p>
-                <p class="auth-switch"><button type="button" id="showRecovery">Забыли пароль?</button></p>
+
+                <p class="auth-switch">
+                    <button type="button" id="showRecovery">
+                        Забыли пароль?
+                    </button>
+                </p>
+
             </form>
 
+            <!-- ВОССТАНОВЛЕНИЕ ДОСТУПА -->
+
             <form class="auth-form" id="recoverForm" hidden>
-                <div class="auth-heading"><h2>Восстановление доступа</h2></div>
-                <label class="auth-field">Код восстановления
-                    <input name="code" type="password" autocomplete="off" required pattern="[0-9A-Fa-f]{48}" maxlength="48" placeholder="48 символов">
+
+                <div class="auth-heading">
+                    <h2>Восстановление доступа</h2>
+                </div>
+
+                <label class="auth-field">
+                    Код восстановления
+
+                    <input name="code" type="password" autocomplete="off" required pattern="[0-9A-Fa-f]{48}"
+                        maxlength="48" placeholder="48 символов">
                 </label>
-                <label class="auth-field">Новый пароль
-                    <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+
+                <label class="auth-field">
+                    Новый пароль
+
+                    <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128"
+                        required>
                 </label>
-                <label class="auth-field">Повторите пароль
+
+                <label class="auth-field">
+                    Повторите пароль
+
                     <input name="confirmation" type="password" autocomplete="new-password" required>
                 </label>
+
                 <div class="auth-warning">
+
                     <strong>Сохраните следующий код восстановления</strong>
+
                     <p id="nextRecoveryCode" style="overflow-wrap:anywhere;user-select:all"></p>
-                    <p>После проверки старого кода этот код заменит его, даже если пароль сменить не удастся. Никому его не передавайте.</p>
-                    <label><input type="checkbox" required> Я сохранил новый код</label>
+
+                    <p>
+                        После проверки старого кода этот код заменит его,
+                        даже если пароль сменить не удастся.
+                        Никому его не передавайте.
+                    </p>
+
+                    <label>
+                        <input type="checkbox" required>
+                        Я сохранил новый код
+                    </label>
+
                 </div>
+
                 <div class="auth-message" id="recoverMessage" role="alert"></div>
-                <button class="auth-submit" type="submit">Сменить пароль</button>
-                <p class="auth-switch"><button type="button" id="cancelRecovery">Вернуться ко входу</button></p>
+
+                <button class="auth-submit" type="submit">
+                    Сменить пароль
+                </button>
+
+                <p class="auth-switch">
+                    <button type="button" id="cancelRecovery">
+                        Вернуться ко входу
+                    </button>
+                </p>
 
             </form>
 
@@ -126,12 +180,18 @@
                     <span>Придумайте юзернейм</span>
 
                     <div class="auth-username-wrapper">
+
                         <span aria-hidden="true">@</span>
+
                         <input type="text" id="registerUsername" placeholder="Cactus" minlength="4" maxlength="20"
                             autocomplete="username" required>
+
                     </div>
 
-                    <small>4–20 символов: латиница, цифры и _. По юзернейму вас смогут найти в Upwave.</small>
+                    <small>
+                        4–20 символов: латиница, цифры и _.
+                        По юзернейму вас смогут найти в Upwave.
+                    </small>
                 </label>
 
                 <label class="auth-field">
@@ -145,6 +205,7 @@
                     <span>Пароль</span>
 
                     <div class="auth-password-wrapper">
+
                         <input type="password" id="registerPassword" placeholder="Минимум 8 символов" minlength="8"
                             maxlength="128" autocomplete="new-password" required>
 
@@ -156,6 +217,7 @@
                                 <circle cx="12" cy="12" r="3" />
                             </svg>
                         </button>
+
                     </div>
                 </label>
 
@@ -167,6 +229,7 @@
                 </label>
 
                 <div class="auth-warning">
+
                     <strong>Важная информация</strong>
 
                     <p>
@@ -176,10 +239,13 @@
                     </p>
 
                     <p>
-                        Пожалуйста, запомните свой юзернейм и пароль, а также сохраните
-                        резервный код восстановления в надёжном месте.
-                        При утрате этих данных вернуть доступ к аккаунту может быть невозможно.
+                        Пожалуйста, запомните свой юзернейм и пароль,
+                        а также сохраните резервный код восстановления
+                        в надёжном месте.
+                        При утрате этих данных вернуть доступ к аккаунту
+                        может быть невозможно.
                     </p>
+
                 </div>
 
                 <div class="auth-message" id="registerMessage" role="alert"></div>
@@ -190,7 +256,9 @@
 
                 <p class="auth-switch">
                     Уже есть аккаунт?
-                    <button type="button" id="showLogin">Войти</button>
+                    <button type="button" id="showLogin">
+                        Войти
+                    </button>
                 </p>
 
             </form>
@@ -203,9 +271,13 @@
 
     <div class="app" id="app" hidden>
 
+        <!-- БОКОВАЯ ПАНЕЛЬ -->
+
         <aside class="sidebar">
 
             <div class="sidebar-header">
+
+                <!-- КНОПКА МЕНЮ -->
 
                 <button class="icon-button menu-button" id="menuButton" aria-label="Открыть меню" aria-expanded="false">
                     <span></span>
@@ -213,10 +285,21 @@
                     <span></span>
                 </button>
 
-                <div class="wave-brand"><img src="upwave.svg" alt="" width="32" height="32">Upwave</div>
+                <!-- ЛОГОТИП UPWAVE -->
+
+                <div class="wave-brand">
+
+                    <img src="upwave.svg" alt="" width="32" height="32">
+
+                    <span>Upwave</span>
+
+                </div>
+
+                <!-- СМЕНА ТЕМЫ -->
 
                 <button class="icon-button theme-button" id="themeButton" aria-label="Сменить тему"
                     title="Сменить тему">
+
                     <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"
                         stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2v2" />
@@ -229,32 +312,32 @@
                         <path d="m17.65 6.35 1.42-1.42" />
                         <circle cx="12" cy="12" r="4" />
                     </svg>
+
                 </button>
+
+                <!-- ВЫПАДАЮЩЕЕ МЕНЮ -->
 
                 <div class="menu-popup" id="menuPopup" hidden>
 
                     <button class="menu-item" id="profileButton" type="button">
+
                         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="8" r="4" />
                             <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
                         </svg>
+
                         <span>Профиль</span>
+
                     </button>
 
-                    <button class="menu-item" id="inviteManagerButton" type="button" hidden>
-                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 5v14" />
-                            <path d="M5 12h14" />
-                            <circle cx="12" cy="12" r="9" />
-                        </svg>
-                        <span>Приглашения</span>
-                    </button>
+
 
                 </div>
 
             </div>
+
+            <!-- ПОИСК ПО ЧАТАМ -->
 
             <div class="search-box">
 
@@ -264,9 +347,12 @@
                     <path d="m20 20-4-4" />
                 </svg>
 
-                <input type="search" id="searchInput" placeholder="Чаты и сообщения" aria-label="Поиск по чатам и сообщениям" autocomplete="off">
+                <input type="search" id="searchInput" placeholder="Чаты и сообщения"
+                    aria-label="Поиск по чатам и сообщениям" autocomplete="off">
 
             </div>
+
+            <!-- СПИСОК ДИАЛОГОВ -->
 
             <div class="sidebar-section">
 
@@ -275,7 +361,11 @@
                     <span>Разговоры</span>
 
                     <div class="section-actions">
-                        <span class="section-count" id="chatCount">0</span>
+
+                        <span class="section-count" id="chatCount">
+                            0
+                        </span>
+
                     </div>
 
                 </div>
@@ -284,10 +374,11 @@
 
             </div>
 
-            <!-- ПЛАВАЮЩАЯ КНОПКА НОВОГО ДИАЛОГА -->
+            <!-- КНОПКА НОВОГО ДИАЛОГА -->
 
             <button class="new-chat-button" id="newChatButton" type="button" title="Новый диалог"
                 aria-label="Создать новый диалог">
+
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                     stroke-linejoin="round" aria-hidden="true">
                     <path
@@ -295,11 +386,16 @@
                     <path d="M12 8v8" />
                     <path d="M8 12h8" />
                 </svg>
+
             </button>
 
         </aside>
 
+        <!-- ОСНОВНОЕ ОКНО ПЕРЕПИСКИ -->
+
         <main class="main-content">
+
+            <!-- ШАПКА ЧАТА -->
 
             <header class="chat-header" id="chatHeader" hidden>
 
@@ -326,7 +422,8 @@
 
                 <div class="header-actions">
 
-                    <button class="icon-button header-icon" id="chatFind" title="Поиск в чате" aria-label="Поиск в чате" aria-expanded="false" aria-controls="chatSearch">
+                    <button class="icon-button header-icon" id="chatFind" title="Поиск в чате" aria-label="Поиск в чате"
+                        aria-expanded="false" aria-controls="chatSearch">
 
                         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
                             stroke-width="1.7" stroke-linecap="round">
@@ -336,76 +433,136 @@
 
                     </button>
 
-                    <button class="icon-button header-icon" id="chatMore" title="Действия чата" aria-label="Действия чата" aria-haspopup="dialog">
+                    <button class="icon-button header-icon" id="chatMore" title="Действия чата"
+                        aria-label="Действия чата" aria-haspopup="dialog">
+
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+                            <circle cx="5" cy="12" r="2" />
+                            <circle cx="12" cy="12" r="2" />
+                            <circle cx="19" cy="12" r="2" />
                         </svg>
+
                     </button>
+
                 </div>
+
             </header>
 
+            <!-- ПОИСК В ПЕРЕПИСКЕ -->
+
             <section id="chatSearch" aria-label="Поиск в чате" hidden>
+
                 <div class="chat-find-row">
-                    <input id="chatQuery" type="search" autocomplete="off" placeholder="Найти в переписке" aria-label="Текст сообщения" maxlength="180">
-                    <button id="closeChatSearch" type="button" aria-label="Закрыть поиск">×</button>
+
+                    <input id="chatQuery" type="search" autocomplete="off" placeholder="Найти в переписке"
+                        aria-label="Текст сообщения" maxlength="180">
+
+                    <button id="closeChatSearch" type="button" aria-label="Закрыть поиск">
+                        ×
+                    </button>
+
                 </div>
+
                 <div id="chatMatches" aria-live="polite"></div>
+
             </section>
+
+            <!-- ЗАКРЕПЛЁННЫЕ СООБЩЕНИЯ -->
+
             <div id="chatPins" hidden></div>
+
+            <!-- ОБЛАСТЬ СООБЩЕНИЙ -->
 
             <section class="messages-area" id="messagesArea">
 
+                <!-- НОВЫЙ ПРИВЕТСТВЕННЫЙ ЭКРАН -->
+
                 <div class="welcome-screen" id="welcomeScreen">
-                    <svg class="wave-lines" viewBox="0 0 520 160" aria-hidden="true">
-                        <defs>
-                            <path id="waveLine" d="M0 68 C120 68 148 184 260 68 S400 68 520 68"/>
-                        </defs>
-                        <use href="#waveLine" opacity=".2"/>
-                        <use href="#waveLine" y="9" opacity=".35"/>
-                        <use href="#waveLine" y="18" opacity=".55"/>
-                        <use href="#waveLine" y="27" opacity=".8"/>
-                        <use href="#waveLine" y="36"/>
-                    </svg>
-                    <h1>На своей волне</h1>
-                    <p>Выберите чат или начните новый разговор.</p>
-                    <button type="button" id="welcomeNewChat">Начать разговор</button>
+
+                    <div class="welcome-brand-icon" aria-hidden="true">
+
+                        <img src="upwave.svg" alt="" width="72" height="72">
+
+                    </div>
+
+                    <p class="welcome-eyebrow">
+                        НА СВОЕЙ ВОЛНЕ
+                    </p>
+
+                    <h1>Начните разговор</h1>
+
+                    <p>
+                        Выберите чат или начните новый разговор.
+                    </p>
+
+                    <button type="button" id="welcomeNewChat">
+                        Начать разговор
+                    </button>
+
                 </div>
+
+                <!-- СПИСОК СООБЩЕНИЙ -->
 
                 <div class="messages-list" id="messagesList" hidden></div>
 
             </section>
 
+            <!-- БЛОКИРОВКА ЧАТА -->
+
             <div id="chatBlocked" role="status" hidden></div>
+
+            <!-- ОТПРАВКА СООБЩЕНИЙ -->
+
             <footer class="message-footer" id="messageFooter" hidden>
 
-                <button class="icon-button" type="button" id="chatAttach" title="Добавить фото, видео или опрос" aria-label="Вложения" aria-haspopup="dialog">
+                <button class="icon-button" type="button" id="chatAttach" title="Добавить фото, видео или опрос"
+                    aria-label="Вложения" aria-haspopup="dialog">
                     +
                 </button>
 
                 <form class="message-form" id="messageForm">
 
-                    <input type="text" id="messageInput" placeholder="Напишите сообщение" aria-label="Сообщение" autocomplete="off" disabled>
+                    <input type="text" id="messageInput" placeholder="Напишите сообщение" aria-label="Сообщение"
+                        autocomplete="off" disabled>
 
                     <button type="submit" class="send-button" disabled aria-label="Отправить сообщение">
-                        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M3 17c9 0 7-11 17-11m-6-3 6 3-3 6"/>
-                            <path d="M4 21c4 0 7-2 9-5"/>
+
+                        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 17c9 0 7-11 17-11m-6-3 6 3-3 6" />
+                            <path d="M4 21c4 0 7-2 9-5" />
                         </svg>
+
                     </button>
 
                 </form>
 
             </footer>
 
+            <!-- ОБЩЕЕ ДИАЛОГОВОЕ ОКНО ЧАТА -->
+
             <dialog id="chatDialog" aria-labelledby="chatDialogTitle">
+
                 <header>
+
                     <h2 id="chatDialogTitle"></h2>
-                    <button type="button" id="closeChatDialog" aria-label="Закрыть">×</button>
+
+                    <button type="button" id="closeChatDialog" aria-label="Закрыть">
+                        ×
+                    </button>
+
                 </header>
+
                 <div id="chatDialogBody"></div>
+
                 <div id="chatActionError" role="alert"></div>
+
             </dialog>
+
+            <!-- УВЕДОМЛЕНИЯ -->
+
             <div id="chatNotice" role="status" hidden></div>
+
         </main>
 
     </div>
@@ -419,8 +576,15 @@
             <header class="new-chat-header">
 
                 <div>
-                    <h2 id="newChatTitle">Новый чат</h2>
-                    <p>Найди пользователя по юзернейму</p>
+
+                    <h2 id="newChatTitle">
+                        Новый чат
+                    </h2>
+
+                    <p>
+                        Найди пользователя по юзернейму
+                    </p>
+
                 </div>
 
                 <button class="icon-button" id="closeNewChatButton" type="button" aria-label="Закрыть окно">
@@ -452,229 +616,428 @@
 
     </section>
 
-    <!-- ОКНО УПРАВЛЕНИЯ ПРИГЛАШЕНИЯМИ -->
 
-    <section class="invite-manager-overlay" id="inviteManagerOverlay" hidden>
 
-        <div class="invite-manager-modal" role="dialog" aria-modal="true" aria-labelledby="inviteManagerTitle">
-
-            <header class="invite-manager-header">
-
-                <div>
-                    <h2 id="inviteManagerTitle">Приглашения</h2>
-                    <p>Управление доступом к регистрации</p>
-                </div>
-
-                <button class="icon-button" id="closeInviteManager" type="button" aria-label="Закрыть окно">
-                    ×
-                </button>
-
-            </header>
-
-            <div class="invite-manager-content">
-
-                <div class="invite-manager-description">
-                    Создавай одноразовые коды, с помощью которых новые пользователи смогут зарегистрироваться в Upwave.
-                </div>
-
-                <button class="invite-create-button" id="createInviteButton" type="button">
-                    Создать приглашение
-                </button>
-
-                <div class="invite-code-section">
-
-                    <label for="inviteCode">Созданный код</label>
-
-                    <div class="invite-code-container">
-
-                        <input type="text" id="inviteCode" placeholder="Код появится здесь" readonly>
-
-                        <button class="invite-copy-button" id="copyInviteButton" type="button">
-                            Копировать
-                        </button>
-
-                    </div>
-
-                </div>
-
-                <p class="invite-manager-message" id="inviteManagerMessage" role="status" aria-live="polite"></p>
-
-                <div class="invite-manager-note">
-                    Каждый созданный код рассчитан на одну регистрацию. Передавай его только тому, кого хочешь
-                    пригласить.
-                </div>
-
-                <div class="invite-list-section">
-
-                    <div class="invite-list-heading">
-                        <h3>Все приглашения</h3>
-
-                        <span>История и управление</span>
-                    </div>
-
-                    <div class="invite-list" id="inviteList">
-
-                        <p class="invite-loading">Открой панель для загрузки приглашений.</p>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
+    <!-- ПРОФИЛЬ -->
 
     <dialog class="profile-panel" id="profileOverlay" aria-labelledby="profileTitle">
+
         <div class="profile-sheet">
+
             <header class="profile-bar">
+
                 <button type="button" id="profileClose" aria-label="Закрыть профиль" autofocus>
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
-                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M20 12H4m7-7-7 7 7 7"/>
+
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 12H4m7-7-7 7 7 7" />
                     </svg>
+
                 </button>
-                <h2 id="profileTitle">Профиль</h2>
+
+                <h2 id="profileTitle">
+                    Профиль
+                </h2>
+
                 <button type="button" id="profileMore" aria-label="Действия с профилем" aria-expanded="false"
                     aria-controls="profileMenu" hidden>
+
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+                        <circle cx="5" cy="12" r="2" />
+                        <circle cx="12" cy="12" r="2" />
+                        <circle cx="19" cy="12" r="2" />
                     </svg>
+
                 </button>
+
                 <div id="profileMenu" hidden>
-                    <button type="button" id="profileCopy">Скопировать юзернейм</button>
-                    <button type="button" id="profileViewAs" hidden>Как видят собеседники</button>
-                    <button type="button" id="profileFullBanner" hidden>Показать обложку целиком</button>
+
+                    <button type="button" id="profileCopy">
+                        Скопировать юзернейм
+                    </button>
+
+                    <button type="button" id="profileViewAs" hidden>
+                        Как видят собеседники
+                    </button>
+
+                    <button type="button" id="profileFullBanner" hidden>
+                        Показать обложку целиком
+                    </button>
+
                 </div>
+
             </header>
+
             <p id="profileNotice" role="status"></p>
+
             <p id="profileFeedback" role="status"></p>
+
             <div id="profileContent" hidden>
+
+                <!-- ОБЛОЖКА ПРОФИЛЯ -->
+
                 <section class="profile-hero" id="profileHero">
+
                     <svg class="profile-waves" viewBox="0 0 520 280" preserveAspectRatio="none" aria-hidden="true">
-                        <path fill="#a1e7ff" fill-opacity=".12" d="M0 96Q94 35 226 99T520 39V280H0Z"/>
-                        <path fill="#332960" fill-opacity=".55" d="M0 130Q135 64 244 127T520 69V280H0Z"/>
-                        <path fill="#161e41" fill-opacity=".7" d="M0 155C127 62 258 264 520 100V280H0Z"/>
-                        <path fill="none" stroke="#a5ffe4" stroke-opacity=".45" d="M0 157C127 64 258 266 520 102"/>
+
+                        <path fill="#a1e7ff" fill-opacity=".12" d="M0 96Q94 35 226 99T520 39V280H0Z" />
+
+                        <path fill="#332960" fill-opacity=".55" d="M0 130Q135 64 244 127T520 69V280H0Z" />
+
+                        <path fill="#161e41" fill-opacity=".7" d="M0 155C127 62 258 264 520 100V280H0Z" />
+
+                        <path fill="none" stroke="#a5ffe4" stroke-opacity=".45" d="M0 157C127 64 258 266 520 102" />
+
                     </svg>
+
                     <img id="profileBanner" alt="" hidden>
-                    <video id="profileVideo" muted playsinline loop preload="metadata" disablepictureinpicture hidden></video>
-                    <button type="button" id="profilePlayback" hidden>Пауза</button>
+
+                    <video id="profileVideo" muted playsinline loop preload="metadata" disablepictureinpicture
+                        hidden></video>
+
+                    <button type="button" id="profilePlayback" hidden>
+                        Пауза
+                    </button>
+
                     <div class="profile-identity">
+
                         <div class="profile-frame">
+
                             <div class="profile-avatar">
+
                                 <span id="profileInitial" aria-hidden="true"></span>
+
                                 <img id="profilePhoto" alt="Аватар" hidden>
+
                             </div>
-                            <span id="profileActivity" title="Последняя активность">…</span>
+
+                            <span id="profileActivity" title="Последняя активность">
+                                …
+                            </span>
+
                         </div>
+
                         <div class="profile-heading">
+
                             <h3 id="profileDisplayName"></h3>
+
                             <p id="profileHandle"></p>
+
                             <div id="profileAction"></div>
+
                         </div>
+
                     </div>
+
                 </section>
+
+                <!-- ИНФОРМАЦИЯ О ПРОФИЛЕ -->
+
                 <div class="profile-body">
+
                     <section id="profileDetails">
+
                         <section class="profile-about">
+
                             <h4>О себе</h4>
+
                             <p id="profileDescription" dir="auto"></p>
+
                             <dl class="profile-facts">
+
                                 <div id="profileBirthdayRow" hidden>
-                                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h16v10H4Zm0-6q2 3 4 0 2 3 4 0 2 3 4 0 2 3 4 0M8 10V7m4 3V7m4 3V7M8 4V3m4 1V3m4 1V3"/></svg>День рождения</dt>
+
+                                    <dt>
+
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path
+                                                d="M4 20V10h16v10H4Zm0-6q2 3 4 0 2 3 4 0 2 3 4 0 2 3 4 0M8 10V7m4 3V7m4 3V7M8 4V3m4 1V3m4 1V3" />
+                                        </svg>
+
+                                        День рождения
+
+                                    </dt>
+
                                     <dd id="profileBirthdayValue"></dd>
+
                                 </div>
+
                                 <div id="profileCountryRow" hidden>
-                                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Страна</dt>
+
+                                    <dt>
+
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <circle cx="12" cy="12" r="9" />
+                                            <ellipse cx="12" cy="12" rx="4" ry="9" />
+                                            <path d="M3 12h18" />
+                                        </svg>
+
+                                        Страна
+
+                                    </dt>
+
                                     <dd id="profileCountryValue"></dd>
+
                                 </div>
+
                             </dl>
+
                         </section>
+
                         <dl class="profile-meta">
-                            <div><dt>Роль</dt><dd id="profileRole"></dd></div>
-                            <div><dt>В Upwave с</dt><dd id="profileSince"></dd></div>
+
+                            <div>
+                                <dt>Роль</dt>
+                                <dd id="profileRole"></dd>
+                            </div>
+
+                            <div>
+                                <dt>В Upwave с</dt>
+                                <dd id="profileSince"></dd>
+                            </div>
+
                         </dl>
+
                     </section>
+
                     <p class="profile-error" id="profileError" role="alert"></p>
+
                 </div>
+
             </div>
+
             <div id="profileEditor" hidden></div>
+
         </div>
+
     </dialog>
 
+    <!-- ШАБЛОН РЕДАКТИРОВАНИЯ ПРОФИЛЯ -->
+
     <template id="profileEditTemplate">
+
         <form id="profileForm">
+
             <fieldset id="profileFields">
+
+                <!-- ВКЛАДКИ -->
+
                 <nav class="profile-sections" aria-label="Разделы настроек">
-                    <button type="button" id="showAppearance" aria-pressed="true" aria-controls="appearanceFields">Оформление</button>
-                    <button type="button" id="showPersonal" aria-pressed="false" aria-controls="personalFields">О себе</button>
+
+                    <button type="button" id="showAppearance" aria-pressed="true" aria-controls="appearanceFields">
+                        Оформление
+                    </button>
+
+                    <button type="button" id="showPersonal" aria-pressed="false" aria-controls="personalFields">
+                        О себе
+                    </button>
+
                 </nav>
-                <p id="settingsUnavailable" hidden>Расширенные настройки пока недоступны на сервере. Существующие данные можно редактировать.</p>
+
+                <p id="settingsUnavailable" hidden>
+                    Расширенные настройки пока недоступны на сервере.
+                    Существующие данные можно редактировать.
+                </p>
+
+                <!-- ОФОРМЛЕНИЕ -->
+
                 <div id="appearanceFields">
+
                     <div id="profilePreview"></div>
+
+                    <!-- ОБЛОЖКА -->
+
                     <section class="settings-section">
+
                         <h3>Обложка</h3>
-                        <input type="file" id="bannerFileInput" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden>
+
+                        <input type="file" id="bannerFileInput"
+                            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden>
+
                         <div class="profile-media">
-                            <button type="button" id="changeBannerButton">Выбрать фото или видео</button>
-                            <button type="button" id="removeBannerButton" aria-label="Удалить баннер">Удалить</button>
+
+                            <button type="button" id="changeBannerButton">
+                                Выбрать фото или видео
+                            </button>
+
+                            <button type="button" id="removeBannerButton" aria-label="Удалить баннер">
+                                Удалить
+                            </button>
+
                         </div>
-                        <small id="bannerHelp">До 20 МБ · JPG, PNG, WebP или видео MP4 и WebM длиной 2–4 секунды. Видео проигрывается без звука только в профиле. Исходный файл сохраняется со звуковой дорожкой, если она есть.</small>
+
+                        <small id="bannerHelp">
+                            До 20 МБ · JPG, PNG, WebP или видео MP4 и WebM
+                            длиной 2–4 секунды. Видео проигрывается без звука
+                            только в профиле. Исходный файл сохраняется
+                            со звуковой дорожкой, если она есть.
+                        </small>
+
                         <small id="bannerSelection"></small>
+
                     </section>
+
+                    <!-- АВАТАР -->
+
                     <section class="settings-section">
+
                         <h3>Аватар</h3>
+
                         <input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp" hidden>
+
                         <div class="profile-media">
-                            <button type="button" id="changeAvatarButton">Изменить фото</button>
-                            <button type="button" id="removeAvatarButton" aria-label="Удалить аватар">Удалить</button>
+
+                            <button type="button" id="changeAvatarButton">
+                                Изменить фото
+                            </button>
+
+                            <button type="button" id="removeAvatarButton" aria-label="Удалить аватар">
+                                Удалить
+                            </button>
+
                         </div>
-                        <small>JPG, PNG или WebP до 2 МБ</small>
+
+                        <small>
+                            JPG, PNG или WebP до 2 МБ
+                        </small>
+
+                        <!-- ЦВЕТ РАМКИ -->
+
                         <fieldset id="frameFields">
+
                             <legend>Цвет рамки</legend>
+
                             <div class="profile-palette" id="profilePalette">
+
                                 <label title="Свой цвет" class="custom-swatch">
+
                                     <input type="color" id="frameColor" aria-label="Свой цвет рамки" value="#ffffff">
+
                                     <span aria-hidden="true">+</span>
+
                                 </label>
+
                             </div>
-                            <button type="button" id="matchCover" hidden>В тон обложки</button>
+
+                            <button type="button" id="matchCover" hidden>
+                                В тон обложки
+                            </button>
+
                         </fieldset>
+
                     </section>
+
                 </div>
+
+                <!-- ЛИЧНЫЕ ДАННЫЕ -->
+
                 <div id="personalFields" hidden>
+
                     <section class="settings-section">
-                        <label>Имя<input id="profileName" maxlength="50" required autocomplete="name"></label>
-                        <label>Юзернейм
+
+                        <label>
+                            Имя
+
+                            <input id="profileName" maxlength="50" required autocomplete="name">
+                        </label>
+
+                        <label>
+                            Юзернейм
+
                             <input id="profileUsername" minlength="4" maxlength="20" required
                                 pattern="[A-Za-z0-9_]{4,20}" autocomplete="username" autocapitalize="none">
-                            <small>После смены для входа понадобится новый юзернейм.</small>
+
+                            <small>
+                                После смены для входа понадобится новый юзернейм.
+                            </small>
+
                         </label>
-                        <label><span class="bio-label">О себе <span id="bioCounter"></span></span>
-                            <textarea id="profileBio" rows="4" maxlength="160" placeholder="Что вам интересно?"></textarea>
+
+                        <label>
+
+                            <span class="bio-label">
+                                О себе
+                                <span id="bioCounter"></span>
+                            </span>
+
+                            <textarea id="profileBio" rows="4" maxlength="160"
+                                placeholder="Что вам интересно?"></textarea>
+
                         </label>
+
                     </section>
+
+                    <!-- ЛИЧНЫЕ ДАННЫЕ -->
+
                     <fieldset class="settings-section" id="privateFields">
+
                         <h3>Личные данные</h3>
-                        <small>Только для вас, пока вы не разрешите показ участникам общих чатов. Год рождения всегда скрыт от других.</small>
-                        <label>Дата рождения<input id="birthDate" type="date" min="1900-01-01"></label>
-                        <label class="profile-toggle">Показывать день и месяц<input id="showBirthday" type="checkbox"></label>
-                        <label>Страна<select id="profileCountry"><option value="">Не указана</option></select></label>
-                        <label class="profile-toggle">Показывать страну<input id="showCountry" type="checkbox"></label>
+
+                        <small>
+                            Только для вас, пока вы не разрешите показ
+                            участникам общих чатов. Год рождения всегда
+                            скрыт от других.
+                        </small>
+
+                        <label>
+                            Дата рождения
+
+                            <input id="birthDate" type="date" min="1900-01-01">
+                        </label>
+
+                        <label class="profile-toggle">
+                            Показывать день и месяц
+
+                            <input id="showBirthday" type="checkbox">
+                        </label>
+
+                        <label>
+                            Страна
+
+                            <select id="profileCountry">
+                                <option value="">Не указана</option>
+                            </select>
+
+                        </label>
+
+                        <label class="profile-toggle">
+                            Показывать страну
+
+                            <input id="showCountry" type="checkbox">
+                        </label>
+
                     </fieldset>
+
                 </div>
+
             </fieldset>
+
+            <!-- КНОПКИ СОХРАНЕНИЯ -->
+
             <div class="profile-save-bar">
+
                 <p class="profile-error" id="profileFileError" role="alert"></p>
+
                 <div class="profile-actions">
-                    <button type="button" id="profileCancel">Отмена</button>
-                    <button type="submit" id="profileSave">Сохранить</button>
+
+                    <button type="button" id="profileCancel">
+                        Отмена
+                    </button>
+
+                    <button type="submit" id="profileSave">
+                        Сохранить
+                    </button>
+
                 </div>
+
             </div>
+
         </form>
+
     </template>
+
+    <!-- ОСНОВНОЙ JAVASCRIPT -->
+
     <script type="module" src="js/app.js"></script>
 
 </body>

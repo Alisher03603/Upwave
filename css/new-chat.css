@@ -1,316 +1,281 @@
-
-/* ==============================
-   ПЛАВАЮЩАЯ КНОПКА НОВОГО ДИАЛОГА
-============================== */
-
-.sidebar {
-    position: relative;
-}
+/* Новый диалог */
 
 .new-chat-button {
-    position: absolute;
-    right: 22px;
-    bottom: 22px;
-    z-index: 15;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 56px;
-    height: 56px;
-    padding: 0;
-
-    border: none;
-    border-radius: 50%;
-
-    background: var(--accent, #36c5d6);
-    color: #ffffff;
-
-    cursor: pointer;
-
-    box-shadow:
-        0 5px 16px rgba(54, 197, 214, 0.25),
-        0 2px 5px rgba(0, 0, 0, 0.15);
-
-    transition:
-        transform 0.2s ease,
-        background 0.2s ease,
-        box-shadow 0.2s ease;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    transition: background-color var(--transition-fast);
 }
 
-.new-chat-button svg {
-    display: block;
-    width: 24px;
-    height: 24px;
-
-    transition: transform 0.2s ease;
-}
-
-.new-chat-button:hover {
-    background: var(--accent-hover, #28aabb);
-
-    transform: translateY(-3px);
-
-    box-shadow:
-        0 8px 22px rgba(54, 197, 214, 0.32),
-        0 3px 7px rgba(0, 0, 0, 0.15);
-}
-
-.new-chat-button:hover svg {
-    transform: scale(1.08);
-}
-
-.new-chat-button:active {
-    transform: scale(0.92);
-}
-
-.new-chat-button:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 4px;
-}
-
-/* ПОДСКАЗКА НА ПК */
-
-@media (min-width: 701px) {
-    .new-chat-button::after {
-        content: "Новый диалог";
-
-        position: absolute;
-        right: 66px;
-
-        padding: 8px 11px;
-
-        border: 1px solid var(--border);
-        border-radius: 8px;
-
-        background: var(--sidebar);
-        color: var(--text);
-
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 600;
-
-        white-space: nowrap;
-
-        opacity: 0;
-        visibility: hidden;
-
-        transform: translateX(5px);
-
-        transition:
-            opacity 0.2s ease,
-            transform 0.2s ease,
-            visibility 0.2s ease;
-    }
-
-    .new-chat-button:hover::after {
-        opacity: 1;
-        visibility: visible;
-        transform: translateX(0);
-    }
-}
-
-/* ОТСТУП СПИСКА ЧАТОВ */
-
-.chat-list {
-    padding-bottom: 90px;
-}
-
-/* ==============================
-   ОКНО НОВОГО ЧАТА
-============================== */
+.new-chat-button:hover { background: var(--accent-hover); }
 
 .new-chat-overlay {
     position: fixed;
     inset: 0;
     z-index: 1000;
-
     display: flex;
     align-items: center;
     justify-content: center;
-
     padding: 20px;
+    background: rgba(15, 16, 14, 0.65);
 
-    background: rgba(0, 0, 0, 0.55);
     backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
 }
 
 .new-chat-overlay[hidden] {
-    display: none;
+    display: none !important;
 }
+
+/* Основное окно */
 
 .new-chat-modal {
-    width: 100%;
-    max-width: 440px;
-    max-height: 80vh;
-
     display: flex;
     flex-direction: column;
-
     overflow: hidden;
+    width: 100%;
+    max-width: 455px;
+    max-height: min(680px, 85dvh);
 
-    background: var(--surface, #1b2933);
-    color: var(--text, #f1f5f7);
+    border: 1px solid var(--border-strong);
+    border-radius: 17px;
 
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
-    border-radius: 16px;
+    background: var(--sidebar);
+    color: var(--text);
 
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--shadow-popup);
 }
 
-/* ЗАГОЛОВОК */
+/* Шапка */
 
 .new-chat-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding: 21px 22px;
 
-    padding: 20px;
-
-    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+    border-bottom: 1px solid var(--border);
+    background: var(--sidebar);
 }
 
 .new-chat-header h2 {
-    margin: 0;
-    font-size: 19px;
-    font-weight: 650;
+    color: var(--text);
+
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.35px;
 }
 
 .new-chat-header p {
-    margin: 5px 0 0;
+    margin-top: 5px;
 
-    color: var(--text-secondary, #91a1ab);
-    font-size: 13px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.5;
 }
+
+/* Кнопка закрытия */
 
 #closeNewChatButton {
-    flex-shrink: 0;
-    font-size: 24px;
-}
-
-/* ПОИСК */
-
-.new-chat-search {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-
-    margin: 16px 20px;
-    padding: 0 14px;
-
-    height: 46px;
-
-    background: var(--background, #101820);
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-    border-radius: 10px;
-
-    transition: border-color 0.2s;
-}
-
-.new-chat-search:focus-within {
-    border-color: var(--accent, #36c5d6);
-}
-
-.new-chat-search span {
-    color: var(--text-secondary, #91a1ab);
-    font-size: 17px;
-}
-
-.new-chat-search input {
-    width: 100%;
-    height: 100%;
-
-    border: none;
-    outline: none;
-
-    background: transparent;
-    color: var(--text, #f1f5f7);
-
-    font: inherit;
-    font-size: 14px;
-}
-
-.new-chat-search input::placeholder {
-    color: var(--text-secondary, #91a1ab);
-}
-
-/* РЕЗУЛЬТАТЫ */
-
-.new-chat-results {
-    min-height: 100px;
-    max-height: 360px;
-
-    overflow-y: auto;
-    padding: 0 12px 12px;
-}
-
-.new-chat-placeholder {
-    padding: 30px 15px;
-
-    color: var(--text-secondary, #91a1ab);
-    font-size: 13px;
-    text-align: center;
-}
-
-/* ЗАГОЛОВОК СПИСКА */
-
-.new-chat-results-heading {
-    padding: 10px 10px 8px;
-
-    color: var(--text-secondary, #91a1ab);
-    font-size: 11px;
-    font-weight: 650;
-}
-
-/* ПОЛЬЗОВАТЕЛЬ */
-
-.user-result {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    width: 100%;
-    padding: 11px 10px;
-
-    border: none;
-    border-radius: 10px;
-
-    background: transparent;
-    color: inherit;
-
-    text-align: left;
-    cursor: pointer;
-
-    transition: background 0.2s;
-}
-
-.user-result:hover {
-    background: var(--hover, #22323d);
-}
-
-.user-result:disabled {
-    opacity: 0.55;
-    cursor: wait;
-}
-
-.user-result-avatar {
-    width: 42px;
-    height: 42px;
-    flex-shrink: 0;
-
     display: flex;
     align-items: center;
     justify-content: center;
 
+    width: 37px;
+    height: 37px;
+    min-height: 37px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 10px;
+
+    background: transparent;
+    color: var(--text-secondary);
+
+    font-size: 21px;
+}
+
+#closeNewChatButton:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+}
+
+/* Поиск */
+
+.new-chat-search {
+    display: flex;
+    align-items: center;
+
+    height: 46px;
+    flex: none;
+    margin: 17px 19px 14px;
+    padding: 0 14px;
+
+    gap: 10px;
+
+    border: 1px solid var(--border);
+    border-radius: 11px;
+
+    background: var(--surface);
+
+    transition:
+        border-color var(--transition-fast),
+        box-shadow var(--transition-fast);
+}
+
+.new-chat-search:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.new-chat-search > span {
+    color: var(--accent);
+
+    font-size: 15px;
+    font-weight: 700;
+}
+
+#userSearchInput {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+
+    padding: 0;
+
+    border: 0;
+    outline: none;
+
+    background: transparent;
+    color: var(--text);
+
+    font-family: var(--font-main);
+    font-size: 14px;
+}
+
+#userSearchInput::placeholder {
+    color: var(--text-muted);
+}
+
+/* Результаты */
+
+.new-chat-results {
+    min-height: 0;
+    max-height: 390px;
+
+    padding: 0 11px 12px;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+}
+
+.new-chat-results::-webkit-scrollbar {
+    width: 5px;
+}
+
+.new-chat-results::-webkit-scrollbar-thumb {
+    border-radius: 10px;
+    background: var(--border-strong);
+}
+
+/* Заголовок списка */
+
+.new-chat-results-heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+
+    padding: 12px 10px;
+
+    background: var(--sidebar);
+    border-bottom: 1px solid var(--border);
+
+    color: var(--text-secondary);
+
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: 0.1px;
+}
+
+/* Пустое состояние */
+
+.new-chat-placeholder {
+    padding: 20px 12px 26px;
+
+    color: var(--text-muted);
+
+    font-size: 14px;
+    line-height: 1.7;
+    text-align: center;
+}
+
+/* Карточка пользователя */
+
+.user-result {
+    display: flex;
+    align-items: center;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 67px;
+
+    gap: 12px;
+    padding: 10px;
+
+    border: 1px solid transparent;
+    border-radius: 11px;
+
+    background: transparent;
+    color: var(--text);
+
+    text-align: left;
+
+    transition:
+        background-color var(--transition-fast),
+        border-color var(--transition-fast);
+}
+
+.user-result:hover:not(:disabled) {
+    border-color: var(--border);
+    background: var(--surface);
+}
+
+.user-result:active:not(:disabled) {
+    background: var(--accent-soft);
+}
+
+.user-result:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+/* Аватар пользователя */
+
+.user-result-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 45px;
+    height: 45px;
+    flex-shrink: 0;
+
     overflow: hidden;
 
+    border: 1px solid var(--border);
     border-radius: 50%;
-    background: var(--accent, #36c5d6);
-    color: #ffffff;
 
-    font-size: 16px;
-    font-weight: 600;
+    background: var(--surface-hover);
+    color: var(--accent);
+
+    font-size: 15px;
+    font-weight: 700;
 }
 
 .user-result-avatar img {
@@ -319,42 +284,74 @@
     object-fit: cover;
 }
 
-.user-result-info {
-    min-width: 0;
+/* Имя и никнейм */
 
+.user-result-info {
     display: flex;
     flex-direction: column;
+
+    flex: 1;
+    min-width: 0;
     gap: 4px;
 }
 
 .user-result-name {
     overflow: hidden;
 
-    font-size: 14px;
-    font-weight: 600;
+    color: var(--text);
+
+    font-size: 15px;
+    font-weight: 650;
 
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .user-result-username {
-    color: var(--text-secondary, #91a1ab);
-    font-size: 12px;
+    overflow: hidden;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
+
+/* Стрелка */
 
 .user-result-arrow {
-    margin-left: auto;
-    color: var(--text-secondary, #91a1ab);
-    font-size: 19px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 29px;
+    height: 29px;
+    flex-shrink: 0;
+
+    border-radius: 8px;
+
+    color: var(--text-muted);
+    font-size: 20px;
+
+    transition:
+        color var(--transition-fast),
+        background-color var(--transition-fast);
 }
 
-/* СООБЩЕНИЯ */
+.user-result:hover .user-result-arrow {
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+/* Сообщения */
 
 .new-chat-message {
     padding: 0 20px 16px;
 
-    color: var(--text-secondary, #91a1ab);
-    font-size: 13px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.5;
 }
 
 .new-chat-message:empty {
@@ -362,101 +359,63 @@
 }
 
 .new-chat-message.error {
-    color: #ef7373;
+    color: var(--danger);
 }
 
 .new-chat-message.success {
-    color: #42cf91;
+    color: var(--success);
 }
 
-/* ==============================
-   СВЕТЛАЯ ТЕМА
-============================== */
+/* Светлая тема */
 
-body.light-theme .new-chat-modal {
-    background: #ffffff;
-    color: #17212b;
+:root[data-theme="light"] .new-chat-overlay {
+    background: rgba(40, 35, 28, 0.38);
 }
 
-body.light-theme .new-chat-search {
-    background: #f2f5f7;
-}
-
-body.light-theme .new-chat-search input {
-    color: #17212b;
-}
-
-body.light-theme .user-result:hover {
-    background: #f0f4f6;
-}
-
-/* ==============================
-   МОБИЛЬНАЯ ВЕРСИЯ
-============================== */
+/* Мобильная версия */
 
 @media (max-width: 700px) {
-
-    .new-chat-button {
-        position: fixed;
-
-        right: 20px;
-        bottom: calc(20px + env(safe-area-inset-bottom));
-
-        width: 58px;
-        height: 58px;
-
-        box-shadow:
-            0 5px 18px rgba(54, 197, 214, 0.3),
-            0 3px 8px rgba(0, 0, 0, 0.2);
-    }
-
-    .new-chat-button svg {
-        width: 25px;
-        height: 25px;
-    }
-
-    .chat-list {
-        padding-bottom: 20px;
-    }
-
     .new-chat-overlay {
-        padding: 12px;
+        padding:
+            max(12px, env(safe-area-inset-top))
+            12px
+            max(12px, env(safe-area-inset-bottom));
     }
 
     .new-chat-modal {
-        max-height: 85vh;
-        border-radius: 14px;
+        max-height: 88dvh;
+        border-radius: 15px;
     }
 
     .new-chat-header {
-        padding: 16px;
+        padding: 17px;
     }
 
     .new-chat-search {
-        margin: 14px 16px;
+        margin: 14px 15px;
+    }
+
+    .new-chat-results {
+        max-height: 55dvh;
+    }
+
+    #userSearchInput {
+        font-size: 16px;
     }
 }
 
-/* НЕБОЛЬШИЕ ЭКРАНЫ */
+/* Доступность */
 
-@media (max-width: 360px) {
-    .new-chat-button {
-        right: 16px;
-        bottom: calc(16px + env(safe-area-inset-bottom));
-
-        width: 54px;
-        height: 54px;
-    }
+.user-result:focus-visible,
+#closeNewChatButton:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
-
-/* ==============================
-   УМЕНЬШЕНИЕ АНИМАЦИИ
-============================== */
 
 @media (prefers-reduced-motion: reduce) {
     .new-chat-button,
-    .new-chat-button svg,
-    .new-chat-button::after {
+    .user-result,
+    .user-result-arrow {
         transition: none;
     }
 }

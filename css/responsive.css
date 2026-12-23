@@ -1,40 +1,46 @@
+/* ==========================================
+   UPWAVE — RESPONSIVE LAYOUT
+========================================== */
+
+/* ==========================================
+   ПЛАНШЕТЫ И НЕБОЛЬШИЕ НОУТБУКИ
+========================================== */
+
+@media (min-width: 701px) and (max-width: 1050px) {
+
+    :root {
+        --sidebar-width: 300px;
+    }
+}
 
 @media (max-width: 700px) {
-    :root {
-        --sidebar-width: 100%;
-    }
+    :root { --sidebar-width: 100%; }
 
-    .sidebar {
+    .sidebar,
+    .main-content {
+        flex: 0 0 100%;
         width: 100%;
         min-width: 0;
+        overflow: hidden;
     }
 
-    .main-content {
-        display: none;
-    }
+    .sidebar { border-right: 0; }
+    .sidebar-section { overflow-x: hidden; }
+    .main-content,
+    .app.chat-open .sidebar { display: none; }
+    .app.chat-open .main-content { display: flex; }
 
-    .app.chat-open .sidebar {
-        display: none;
-    }
+    #chatSearch, #chatPins, #chatBlocked { flex: none; }
+}
 
-    .app.chat-open .main-content {
-        display: flex;
-        width: 100%;
-    }
-
-    .chat-header {
-        padding: 0 14px;
-    }
-
-    .messages-area {
-        padding: 15px;
-    }
-
-    .message-footer {
-        padding: 12px;
-    }
-
-    .welcome-screen h1 {
-        font-size: 19px;
+@media (prefers-reduced-motion: reduce) {
+    .app,
+    .sidebar,
+    .main-content,
+    .chat-header,
+    .message-footer,
+    .chat-item {
+        scroll-behavior: auto;
+        transition: none !important;
     }
 }
