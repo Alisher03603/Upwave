@@ -11,6 +11,4 @@ supabase/
 *.p12
 *.pfx
 *.local
-css/invite-manager.css
-js/components/inviteManager.js
 js/services/demoData.js

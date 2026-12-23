@@ -1087,12 +1087,14 @@
    КНОПКИ
 ========================================== */
 
+.invite-create-button,
 #profileSave {
     background: var(--accent);
     color: var(--accent-contrast);
     box-shadow: none;
 }
 
+.invite-create-button:hover:not(:disabled),
 #profileSave:hover {
     background: var(--accent-hover);
 }
@@ -1101,7 +1103,44 @@
    ОКНА И ДИАЛОГИ
 ========================================== */
 
+.invite-manager-modal {
+    border-color: var(--border-strong);
+    background: var(--sidebar);
+    color: var(--text);
+    box-shadow: var(--shadow-popup);
+}
 
+.invite-manager-header {
+    background: var(--sidebar);
+    border-bottom-color: var(--border);
+}
+
+/* ==========================================
+   ПРИГЛАШЕНИЯ
+========================================== */
+
+.invite-manager-note {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text-secondary);
+}
+
+.invite-status-used {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.invite-copy-button {
+    background: var(--surface);
+    color: var(--accent);
+    border-color: var(--border);
+}
+
+.invite-copy-button:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+}
 
 /* ==========================================
    ПРОФИЛЬ
@@ -1178,7 +1217,8 @@
    СВЕТЛАЯ ТЕМА — ОКНА
 ========================================== */
 
-:root[data-theme="light"] .new-chat-overlay {
+:root[data-theme="light"] .new-chat-overlay,
+:root[data-theme="light"] .invite-manager-overlay {
     background: rgba(45, 39, 31, 0.38);
 }
 
@@ -1216,7 +1256,8 @@ select:focus-visible {
 ========================================== */
 
 @media (max-width: 700px) {
-    .new-chat-modal {
+    .new-chat-modal,
+    .invite-manager-modal {
         border-radius: 15px;
     }
 

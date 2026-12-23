@@ -5,6 +5,7 @@ import { initChatTools } from "./components/chatTools.js";
 import { renderChatList } from "./components/chatList.js";
 import {initInboxMenu,quiet} from "./components/inboxMenu.js";
 import { markRead, refreshInbox, setPreview } from "./services/inbox.js";
+import { updateInviteManager } from "./components/inviteManager.js";
 import { initMenu } from "./components/menu.js";
 import { initNewChat } from "./components/newChat.js";
 
@@ -46,6 +47,7 @@ import {
 
 let activeChat = null;
 let currentUser = null;
+let pendingNotificationChatId = null;
 // Не отправляем черновики на сервер и не записываем их на диск.
 const chatDrafts = new Map();
 let userChats = [];
@@ -678,6 +680,7 @@ async function showMessenger(authUser) {
         document.getElementById("messageInput").value = "";
     }
     currentUser = profileResponse;
+    updateInviteManager(currentUser);
 
     setProfileUser(currentUser, writeFromProfile);
     trackActivity(currentUser.id);
@@ -726,6 +729,29 @@ async function showMessenger(authUser) {
     startRealtimeMessages();
     syncGroups();
     groups.fromLink();
+
+    // Открываем диалог, указанный в push-уведомлении.
+    const requestedChatId =
+        new URLSearchParams(location.search).get("openChat") ||
+        pendingNotificationChatId;
+
+    pendingNotificationChatId = null;
+
+    if (requestedChatId) {
+        history.replaceState(
+            null,
+            "",
+            location.pathname + location.hash
+        );
+
+        const requestedChat = userChats.find(
+            chat => String(chat.id) === String(requestedChatId)
+        );
+
+        if (requestedChat) {
+            await selectChat(requestedChat);
+        }
+    }
 }
 
 /* ==============================
@@ -1277,7 +1303,8 @@ function initMessages() {
             const savedMessage = await sendChatMessage(
                 selectedChat.id,
                 currentUser.id,
-                text
+                text,
+                selectedChat.type === "direct"
             );
 
             const messageIndex = selectedChat.messages.findIndex(
@@ -1535,6 +1562,7 @@ window.addEventListener("offline", () => {
 
 supabase.auth.onAuthStateChange(event => {
     if (event === "SIGNED_OUT") {
+        updateInviteManager(null);
         groups.close();
         groupNotice.hidden = true;
         chatTools.close();
@@ -1548,6 +1576,7 @@ supabase.auth.onAuthStateChange(event => {
         activeChat = null;
         inboxMenu.reset();
         currentUser = null;
+        pendingNotificationChatId = null;
         userChats = [];
 
         displayedChats = [];
@@ -1703,5 +1732,30 @@ document.addEventListener("keydown", event => {
 setInterval(()=>{
     if(currentUser && !document.hidden && navigator.onLine) refreshChatSummaries(true);
 },30000);
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", event => {
+        if (
+            event.data?.type !== "UPWAVE_OPEN_CHAT" ||
+            !event.data.chatId
+        ) return;
+
+        const chatId = String(event.data.chatId);
+
+        const chat = currentUser
+            ? userChats.find(
+                item => String(item.id) === chatId
+            )
+            : null;
+
+        if (chat) {
+            selectChat(chat);
+        } else {
+            // Если приложение ещё загружает аккаунт и список чатов,
+            // сохраняем ID до завершения загрузки.
+            pendingNotificationChatId = chatId;
+        }
+    });
+}
+
 initAuth(showMessenger);
 checkSession();

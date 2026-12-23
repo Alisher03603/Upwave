@@ -10,6 +10,10 @@
 
     <title>Upwave</title>
     <link rel="icon" href="upwave.svg" type="image/svg+xml">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Upwave">
 
     <link rel="stylesheet" href="css/variables.css">
     <link rel="stylesheet" href="css/base.css">
@@ -20,6 +24,7 @@
     <link rel="stylesheet" href="css/profile.css">
     <link rel="stylesheet" href="css/auth.css">
     <link rel="stylesheet" href="css/new-chat.css">
+    <link rel="stylesheet" href="css/invite-manager.css">
     <link rel="stylesheet" href="css/maintenance.css">
     <link rel="stylesheet" href="css/identity.css">
     <link rel="stylesheet" href="css/chat-tools.css">
@@ -320,6 +325,18 @@
                 <!-- ВЫПАДАЮЩЕЕ МЕНЮ -->
 
                 <div class="menu-popup" id="menuPopup" hidden>
+
+                    <button class="menu-item" id="notificationsButton" type="button">
+
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                            <path d="M10 21h4" />
+                        </svg>
+
+                        <span>Включить уведомления</span>
+
+                    </button>
 
                     <button class="menu-item" id="profileButton" type="button">
 
@@ -1061,6 +1078,106 @@
     <button type="button" id="groupNotice" aria-live="polite" hidden></button>
     <script type="module" src="js/app.js"></script>
 
+    <template id="inviteManagerTemplate">
+        <button class="menu-item" id="inviteManagerButton" type="button" hidden>
+
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 5v14" />
+                            <path d="M5 12h14" />
+                            <circle cx="12" cy="12" r="9" />
+                        </svg>
+
+                        <span>Приглашения</span>
+
+                    </button>
+
+    <section class="invite-manager-overlay" id="inviteManagerOverlay" hidden>
+
+        <div class="invite-manager-modal" role="dialog" aria-modal="true" aria-labelledby="inviteManagerTitle">
+
+            <header class="invite-manager-header">
+
+                <div>
+
+                    <h2 id="inviteManagerTitle">
+                        Приглашения
+                    </h2>
+
+                    <p>
+                        Управление доступом к регистрации
+                    </p>
+
+                </div>
+
+                <button class="icon-button" id="closeInviteManager" type="button" aria-label="Закрыть окно">
+                    ×
+                </button>
+
+            </header>
+
+            <div class="invite-manager-content">
+
+                <div class="invite-manager-description">
+                    Создавай одноразовые коды, с помощью которых
+                    новые пользователи смогут зарегистрироваться в Upwave.
+                </div>
+
+                <button class="invite-create-button" id="createInviteButton" type="button">
+                    Создать приглашение
+                </button>
+
+                <div class="invite-code-section">
+
+                    <label for="inviteCode">
+                        Созданный код
+                    </label>
+
+                    <div class="invite-code-container">
+
+                        <input type="text" id="inviteCode" placeholder="Код появится здесь" readonly>
+
+                        <button class="invite-copy-button" id="copyInviteButton" type="button">
+                            Копировать
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <p class="invite-manager-message" id="inviteManagerMessage" role="status" aria-live="polite"></p>
+
+                <div class="invite-manager-note">
+                    Каждый созданный код рассчитан на одну регистрацию.
+                    Передавай его только тому, кого хочешь пригласить.
+                </div>
+
+                <div class="invite-list-section">
+
+                    <div class="invite-list-heading">
+
+                        <h3>Все приглашения</h3>
+
+                        <span>История и управление</span>
+
+                    </div>
+
+                    <div class="invite-list" id="inviteList">
+
+                        <p class="invite-loading">
+                            Открой панель для загрузки приглашений.
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+    </template>
 </body>
 
 </html>

@@ -394,7 +394,41 @@
    СОСТОЯНИЯ СПИСКА ПРИГЛАШЕНИЙ
 ========================================== */
 
+.invite-loading,
+.invite-empty,
+.invite-error {
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
+    min-height: 70px;
+
+    margin: 0;
+    padding: 15px;
+
+    border: 1px solid var(--border);
+    border-radius: 11px;
+
+    background: var(--surface);
+
+    color: var(--text-secondary);
+
+    font-size: 12px;
+    line-height: 1.6;
+
+    text-align: center;
+}
+
+.invite-empty {
+    border-style: dashed;
+}
+
+.invite-error {
+    border-color: rgba(215, 124, 115, 0.25);
+
+    background: rgba(215, 124, 115, 0.07);
+    color: var(--danger);
+}
 
 /* ==========================================
    СИСТЕМНЫЕ СООБЩЕНИЯ ПРОФИЛЯ
@@ -575,6 +609,7 @@ html body .connection-screen .connection-status {
     color: var(--text);
 }
 
+:root[data-theme="light"] .invite-error,
 :root[data-theme="light"] #profileOverlay .profile-error:not(:empty) {
     background: rgba(184, 77, 73, 0.07);
 }
@@ -619,7 +654,10 @@ html body .connection-screen .connection-status {
 @media (prefers-reduced-motion: reduce) {
     #chatNotice,
     #chatBlocked,
-    .connection-screen * {
+    .connection-screen *,
+    .invite-empty,
+    .invite-loading,
+    .invite-error {
         transition: none !important;
         animation: none !important;
     }
