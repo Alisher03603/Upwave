@@ -807,6 +807,10 @@ function initMobileNavigation() {
     });
 
     window.addEventListener("popstate", () => {
+        // Профиль — верхний экран навигации. Обрабатываем его до hash чата,
+        // иначе первый свайп проходит в историю чата, а следующий — в браузер.
+        if (handleProfileBack()) return;
+
         const requestedChatId = chatIdFromUrl();
         if (requestedChatId) {
             const requestedChat = userChats.find(chat => String(chat.id) === requestedChatId);
@@ -820,7 +824,6 @@ function initMobileNavigation() {
             if (activeChat && isMobileView()) history.pushState({ upwaveChat: true }, "");
             return;
         }
-        if (handleProfileBack()) return;
         if (ignoreNextPopState) {
             ignoreNextPopState = false;
             return;
@@ -1300,6 +1303,28 @@ function initMessages() {
         }
     });
 
+    const face = sendButton.querySelector(".send-face");
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    function stopSendMotion() {
+        face?.getAnimations?.({ subtree: true }).forEach(animation => animation.cancel());
+    }
+    reduceMotion.addEventListener?.("change", stopSendMotion);
+    function animateSend() {
+        if (!face?.animate || reduceMotion.matches) return;
+        const glyph = face.querySelector("svg");
+        stopSendMotion();
+        face.animate([
+            { transform: "translateY(2px) scale(.88)", backgroundColor: "var(--accent)", color: "var(--accent-contrast)" },
+            { transform: "translateY(-1px) scale(1.055)", offset: .52 },
+            { transform: "none" }
+        ], { duration: 245, easing: "ease-out" });
+        glyph.animate([
+            { transform: "translate(-2px,2px)" },
+            { transform: "translate(3px,-3px)", offset: .48 },
+            { transform: "none" }
+        ], { duration: 255, easing: "ease-out" });
+    }
+
     form.addEventListener("submit", async event => {
         event.preventDefault();
 
@@ -1307,6 +1332,7 @@ function initMessages() {
 
         if (!text || !activeChat || input.disabled || activeChat.canSend === false) return;
 
+        animateSend();
         if (isMobileView()) input.focus({ preventScroll: true });
 
         const selectedChat = activeChat;
@@ -1628,6 +1654,11 @@ window.addEventListener("offline", () => {
 
 supabase.auth.onAuthStateChange(event => {
     if (event === "SIGNED_OUT") {
+        if (currentUser) {
+            document.body.style.display = "none";
+            history.replaceState(null, "", location.pathname + location.search);
+            location.reload();
+        }
         navigatorPage.close();
         updateInviteManager(null);
         updateShieldPanel(null);
@@ -1831,6 +1862,15 @@ if ("serviceWorker" in navigator) {
         }
     });
 }
+
+// Keep browser zoom shortcuts from changing the site scale. Ctrl+0 remains available.
+window.addEventListener("wheel", event => {
+    if (event.ctrlKey || event.metaKey) event.preventDefault();
+}, {passive:false});
+window.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && ["+", "=", "-", "_"].includes(event.key)) event.preventDefault();
+});
+document.addEventListener("gesturestart", event => event.preventDefault(), {passive:false});
 
 initAuth(showMessenger);
 checkSession();

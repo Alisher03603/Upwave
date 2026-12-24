@@ -316,13 +316,9 @@ function createMessageElement(message, chat) {
     time.textContent = message.time || "";
 
     if (!message.pending && !message.failed) {
-        const more = document.createElement("button");
-        more.type = "button";
-        more.className = "message-more";
-        more.setAttribute("aria-label", "Действия с сообщением");
-        more.setAttribute("aria-haspopup", "dialog");
-        more.textContent = "•••";
-        time.append(more);
+        messageElement.tabIndex = 0;
+        messageElement.setAttribute("aria-haspopup", "dialog");
+        messageElement.setAttribute("aria-keyshortcuts", "Shift+F10");
     }
     messageElement.append(bubble, time);
     renderedMessages.set(messageElement, message);

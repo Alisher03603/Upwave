@@ -134,9 +134,19 @@ async function loadMedia(frame, details, view) {
         if (!frame.isConnected) return;
         const media = el(photo ? "img" : "video");
         media.onerror = retry;
+        const setRatio = () => {
+            const width = photo ? media.naturalWidth : media.videoWidth;
+            const height = photo ? media.naturalHeight : media.videoHeight;
+            if (!width || !height) return;
+            const area = byId("messagesArea");
+            const atBottom = area.scrollHeight - area.clientHeight - area.scrollTop < 50;
+            frame.closest(".message")?.style.setProperty("--media-ratio", String(width / height));
+            if (atBottom) area.scrollTop = area.scrollHeight;
+        };
         if (photo) {
             media.alt = "Фото";
             media.loading = "lazy";
+            media.addEventListener("load", setRatio, { once:true });
             const open = button("", () => view(url), "chat-photo");
             open.setAttribute("aria-label", "Открыть фото");
             open.append(media);
@@ -145,6 +155,7 @@ async function loadMedia(frame, details, view) {
             media.controls = true;
             media.playsInline = true;
             media.preload = "metadata";
+            media.addEventListener("loadedmetadata", setRatio, { once:true });
             frame.replaceChildren(media);
         }
         media.src = url;
@@ -168,7 +179,7 @@ export function renderDetails(row, details, chat, act, view) {
         check.title = !details.read ? "Не прочитано" : chat.type === "group"
             ? "Прочитал хотя бы один участник" : "Прочитано";
         check.setAttribute("aria-label", check.title);
-        time.querySelector(".message-more").before(check);
+        time.append(check);
     }
     const labels = [
         details.forwarded && "Переслано", details.pinned && "Закреплено", details.kind === "poll" && "Опрос"
@@ -188,6 +199,11 @@ export function renderDetails(row, details, chat, act, view) {
         }, "chat-download");
         bubble.append(download);
     } else if (details.kind !== "file" && details.path && !bubble.querySelector(".chat-media")) {
+        const photo = details.kind === "photo";
+        if (bubble.textContent === (photo ? "Фото" : "Видео")) bubble.replaceChildren();
+        row.classList.add("media-message");
+        if (!bubble.textContent) row.classList.add("no-caption");
+        if (photo) row.classList.add("has-photo");
         const frame = el("div", "chat-media");
         bubble.prepend(frame);
         pendingMedia.set(frame, () => loadMedia(frame, details, view));

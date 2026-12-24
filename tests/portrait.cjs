@@ -101,7 +101,22 @@ async function test(){
         };
         await shot("desktop");
         await page.click("#avatarTap");
+        const session=await page.context().newCDPSession(page);
+        await session.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+        const pinch=async(type,d)=>session.send("Input.dispatchTouchEvent",{type,touchPoints:d?
+            [{x:640-d,y:350,id:1},{x:640+d,y:350,id:2}]:[]});
+        await page.waitForFunction(()=>viewerMedia.querySelector("img")?.naturalWidth>0);
+        await pinch("touchStart",45);
+        await pinch("touchMove",90);
+        await pinch("touchMove",135);
+        await pinch("touchEnd");
+        assert.match(await page.locator("#viewerMedia img").evaluate(i=>i.style.transform),/scale/);
         await page.click("#viewerClose");
+        assert.equal(await page.evaluate(()=>visualViewport.scale),1);
+        await page.click("#avatarTap");
+        assert.equal(await page.locator("#viewerMedia img").evaluate(i=>i.style.transform),"");
+        await page.click("#viewerClose");
+        await session.send("Emulation.setTouchEmulationEnabled",{enabled:false});
         await page.click("#profileEdit");
         await page.fill("#personalStatus","На стройке");
         await page.click("#guestPreview");
@@ -184,6 +199,12 @@ async function test(){
         await page.click("#sharedList [data-icon]");
         await page.click("#viewerClose");
         assert.deepEqual(errors,[]);
+        await page.click("#avatarTap");
+        await page.locator("#viewerMedia .photo-zoom").dblclick();
+        assert.match(await page.locator("#viewerMedia img").evaluate(i=>i.style.transform),/scale/);
+        await page.reload();
+        assert.equal(await page.evaluate(()=>visualViewport.scale),1);
+        assert.equal(await page.locator("#viewerMedia img").count(),0);
         console.log("Profile UI OK");
     }finally{await browser.close();}
 }

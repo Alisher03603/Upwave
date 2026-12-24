@@ -145,6 +145,7 @@ export function initChatTools(api) {
             if (success) notify(success);
             if (result.message && action !== "forward") area.scrollTop = area.scrollHeight;
             schedule();
+            return true;
         } catch (error) {
             if (current() !== chat) return;
             if (dialog.open) {
@@ -157,21 +158,59 @@ export function initChatTools(api) {
         }
     }
 
-    function showMessage(event) {
-        const row = event.target.closest(".message");
-        if (!row || event.target.closest("video, .message-author, .chat-photo")) return;
+    function showMessage(row) {
+        if (!row?.isConnected || dialog.open) return;
         const id = row.dataset.messageId;
         const message = current()?.messages.find(item => String(item.id) === id);
         if (!message || message.pending || message.failed || acting) return;
-        event.preventDefault();
         menus.message(message, items[id]);
     }
-    list.addEventListener("click", event => {
-        if (event.target.closest(".message-more")) showMessage(event);
+    let hold, suppressed;
+    function cancelHold() {
+        clearTimeout(hold?.timer);
+        hold = null;
+    }
+    list.addEventListener("pointerdown", event => {
+        cancelHold();
+        suppressed = null;
+        const row = event.target.closest(".message");
+        if (!row || event.pointerType !== "touch" || !event.isPrimary ||
+            event.target.closest(".message-author, a, button:not(.chat-photo)")) return;
+        hold = { x:event.clientX, y:event.clientY, timer:setTimeout(()=>{
+            cancelHold();
+            suppressed = row;
+            if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+                row.animate([{transform:"scale(1)"},{transform:"scale(.98)"},{transform:"scale(1)"}],160);
+            showMessage(row);
+        },460) };
     });
-    list.addEventListener("contextmenu", showMessage);
+    list.addEventListener("pointermove", e=>{
+        if (hold && Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10) cancelHold();
+    });
+    for(const type of ["pointerup","pointercancel"]) window.addEventListener(type,cancelHold);
+    area.addEventListener("scroll",cancelHold,{passive:true});
+    list.addEventListener("click", e=>{
+        if(suppressed?.contains(e.target)){
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            suppressed=null;
+        }
+    },true);
+    list.addEventListener("contextmenu", e=>{
+        const row=e.target.closest(".message");
+        if(!row || e.target.closest(".message-author")) return;
+        e.preventDefault();
+        if(!hold && e.pointerType!=="touch") showMessage(row);
+    });
+    list.addEventListener("keydown", e=>{
+        if(e.key==="ContextMenu" || (e.shiftKey && e.key==="F10")){
+            e.preventDefault();
+            showMessage(e.target.closest(".message"));
+        }
+    });
 
     function close() {
+        cancelHold();
         version++;
         clearTimeout(timer);
         menus.close();

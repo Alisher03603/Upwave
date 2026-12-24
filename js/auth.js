@@ -125,6 +125,7 @@ function initRegistration() {
         const inviteCode = document.getElementById("registerInviteCode").value.trim();
 
         setLoading(button, true, "Создать аккаунт");
+        if (addingAccount) document.getElementById("returnToMessenger").disabled = true;
 
         try {
             const { data, error } = await supabase.functions.invoke("bright-api", {
@@ -176,6 +177,13 @@ function initRegistration() {
             form.reset();
             resetPasswordToggle("registerPassword");
 
+            if (addingAccount) {
+                form.hidden = true;
+                document.getElementById("returnToMessenger").textContent = "Вернуться в мессенджер";
+                document.getElementById("accountHint").textContent =
+                    "Аккаунт создан. Сохрани код восстановления. Для входа в новый аккаунт выйди из текущего через меню.";
+                return;
+            }
             // Переключаемся на вход.
             form.hidden = true;
 
@@ -195,6 +203,7 @@ function initRegistration() {
             showMessage(message, error.message || "Произошла ошибка.");
         } finally {
             setLoading(button, false, "Создать аккаунт");
+            if (addingAccount) document.getElementById("returnToMessenger").disabled = false;
         }
     });
 }
@@ -257,7 +266,75 @@ function initLogin(onAuthenticated) {
    ЗАПУСК
 ============================== */
 
+let addingAccount = false;
+
+function initAccountMenu() {
+    const get = id => document.getElementById(id);
+    const screen = get("authScreen");
+    const form = get("registerForm");
+    const hint = document.createElement("p");
+    hint.id = "accountHint";
+    hint.className = "auth-warning";
+    const back = document.createElement("button");
+    back.id = "returnToMessenger";
+    back.type = "button";
+    back.className = "menu-item";
+    const toggle = open => {
+        addingAccount = open;
+        screen.hidden = !open;
+        screen.style.display = open ? "flex" : "none";
+        get("app").hidden = open;
+        get("app").style.display = open ? "none" : "";
+        get("recoveryBox")?.remove();
+        form.reset();
+        resetPasswordToggle("registerPassword");
+        get("showLogin").closest("p").hidden = open;
+        if (open) {
+            get("showRegister").click();
+            hint.textContent = "Для регистрации нужен код приглашения от владельца Upwave. Текущий аккаунт останется открытым.";
+            back.textContent = "Отмена";
+            form.before(hint);
+            form.after(back);
+            get("registerUsername").focus();
+        } else {
+            hint.remove();
+            back.remove();
+            get("showLogin").click();
+            get("menuButton").focus();
+        }
+    };
+    back.onclick = () => toggle(false);
+    get("addAccount").onclick = () => {
+        get("menuButton").click();
+        toggle(true);
+    };
+    get("signOut").onclick = async event => {
+        const button = event.currentTarget;
+        if (!confirm("Выйти на этом устройстве? Переписки сохранятся. Для повторного входа нужны юзернейм и пароль. Если забудешь пароль, понадобится личный код восстановления.")) return;
+        button.disabled = true;
+        try {
+            if ("serviceWorker" in navigator && "PushManager" in window) {
+                const worker = await navigator.serviceWorker.getRegistration();
+                const subscription = await worker?.pushManager?.getSubscription();
+                await subscription?.unsubscribe();
+                const notifications = await worker?.getNotifications?.();
+                notifications?.forEach(notification => notification.close());
+            }
+        } catch {
+            console.warn("Не удалось отключить уведомления на устройстве.");
+        }
+        try {
+            const { error } = await supabase.auth.signOut({ scope: "local" });
+            if (error) throw error;
+        } catch {
+            button.disabled = false;
+            alert("Не удалось выйти. Проверь соединение и повтори попытку.");
+        }
+    };
+}
+
 export function initAuth(onAuthenticated) {
+    initAccountMenu();
     initRecovery();
     initFormSwitching();
     initPasswordToggles();

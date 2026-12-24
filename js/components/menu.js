@@ -2,6 +2,36 @@
 
 import { openProfile } from "../pages/profile.js";
 
+function updateProfileAvatar(profile) {
+    const avatar = document.getElementById("menuProfileAvatar");
+    if (!avatar) return;
+
+    const card = profile?.card || {};
+    const shape = ["soft", "circle", "leaf"].includes(card.shape) ? card.shape : "soft";
+    avatar.dataset.shape = shape;
+    const accent = /^#[0-9a-f]{3,8}$/i.test(card.accent || "") ? card.accent : "var(--accent)";
+    avatar.style.setProperty("--avatar-accent", accent);
+    const request = (avatar._profileAvatarRequest || 0) + 1;
+    avatar._profileAvatarRequest = request;
+    avatar.replaceChildren();
+
+    const fallback = String(profile?.displayName || profile?.username || "?").trim().charAt(0).toUpperCase() || "?";
+    if (!profile?.avatarUrl) {
+        avatar.textContent = fallback;
+        return;
+    }
+
+    const image = new Image();
+    image.alt = "";
+    image.src = profile.avatarUrl;
+    image.addEventListener("error", () => {
+        if (avatar._profileAvatarRequest !== request) return;
+        avatar.replaceChildren();
+        avatar.textContent = fallback;
+    }, { once: true });
+    avatar.append(image);
+}
+
 export function initMenu(currentUser) {
     const button = document.getElementById("menuButton");
     const popup = document.getElementById("menuPopup");
@@ -9,6 +39,14 @@ export function initMenu(currentUser) {
 
     // Меню доступно всем пользователям
     button.hidden = false;
+    updateProfileAvatar(currentUser);
+
+    document.addEventListener("upwave:profile-user", event => {
+        updateProfileAvatar(event.detail || null);
+    });
+    document.addEventListener("upwave:profile-saved", event => {
+        updateProfileAvatar(event.detail || currentUser);
+    });
 
 
 

@@ -1,3 +1,4 @@
+import { zoomablePhoto } from "../components/photoZoom.js";
 import { sharedItems } from "../services/profileService.js";
 import { signAttachment } from "../services/chatActions.js";
 
@@ -12,7 +13,7 @@ const paths = {
     owner:"M3 6l5 4 4-7 4 7 5-4-2 11H5ZM6 20h12",
     admin:"M12 2l9 4v6q-1 6-9 10-8-4-9-10V6ZM8 12l3 3 5-6",
     moderator:"M12 2l9 9-9 11L3 11ZM8 12l4-4 4 4",
-    user:"M2 14l5-5 5 5 5-5 5 5M7 16l5 4 5-4",
+    user:"M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
     edit:"M4 16 16 4l4 4L8 20H4ZM13 7l4 4",
     send:"M3 4l18 8-18 8 3-8Zm3 8h14", file:"M5 3h9l5 5v13H5ZM14 3v6h5M9 14h6m-6 3h4",
     video:"M4 4h16v16H4ZM10 9l5 3-5 3Z"
@@ -95,7 +96,7 @@ export function viewMedia(url,video=false,muted=false) {
     item.onerror=()=>{if(item.isConnected) el("viewerMedia").textContent="Не удалось открыть файл";};
     item.src=url;
     el("profileVideo").pause();
-    el("viewerMedia").replaceChildren(item);
+    el("viewerMedia").replaceChildren(video ? item : zoomablePhoto(item));
     viewer.showModal();
 }
 

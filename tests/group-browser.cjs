@@ -43,6 +43,7 @@ module.exports = async function browserTest({ one, g, user }) {
             if (file === "js/services/supabase.js")
                 body = `export const supabase={
                     auth:{onAuthStateChange(){}},
+                    storage:{from:()=>({createSignedUrl:async signedUrl=>({data:{signedUrl}})})},
                     rpc(name, args) {
                         if (name === "upwave_status") {
                             window.statusRequests.push(args.p_user);
@@ -161,6 +162,46 @@ module.exports = async function browserTest({ one, g, user }) {
         await rendered.first().waitFor();
         assert.equal(await rendered.count(),1);
         assert.ok((await rendered.textContent()).includes(incoming.content));
+        assert.equal(await rendered.locator(".message-more").count(),0);
+        await rendered.click({button:"right"});
+        await page.waitForSelector("#chatDialog[open]");
+        await page.keyboard.press("Escape");
+        await rendered.dispatchEvent("pointerdown",{pointerType:"touch",isPrimary:true});
+        await rendered.dispatchEvent("pointermove",{pointerType:"touch",isPrimary:true,clientY:60});
+        await page.waitForTimeout(500);
+        assert.equal(await page.isVisible("#chatDialog"),false);
+        await rendered.dispatchEvent("pointerdown",{pointerType:"touch",isPrimary:true});
+        await page.waitForSelector("#chatDialog[open]");
+        await page.keyboard.press("Escape");
+        for(const ratio of [0.5,1,2.4]){
+            const size=await page.evaluate(async ratio=>{
+                const {renderDetails}=await import("/js/components/chatDetails.js");
+                const row=document.createElement("div");
+                row.className="message own";
+                row.innerHTML='<div class="message-bubble">Фото</div><div class="message-time">12:00</div>';
+                document.getElementById("messagesArea").prepend(row);
+                row.scrollIntoView();
+                const canvas=document.createElement("canvas");
+                canvas.width=ratio*300;
+                canvas.height=300;
+                renderDetails(row,{kind:"photo",path:canvas.toDataURL()}, {},()=>{},()=>{});
+                await new Promise((resolve,reject)=>{
+                    const timer=setTimeout(()=>reject(Error("Photo layout timed out")),3000);
+                    new MutationObserver((_,observer)=>{
+                        if(row.style.getPropertyValue("--media-ratio")){
+                            observer.disconnect();
+                            clearTimeout(timer);
+                            resolve();
+                        }
+                    }).observe(row,{attributes:true});
+                });
+                const img=row.querySelector("img").getBoundingClientRect();
+                const result=[img.width/img.height,row.offsetWidth-img.width,row.querySelector(".message-bubble").textContent];
+                row.remove();
+                return result;
+            },ratio);
+            assert.ok(Math.abs(size[0]-ratio)<.02 && size[1]<10 && !size[2],JSON.stringify(size));
+        }
         const favRow=page.locator(".chat-item").filter({hasText:"Избранное"});
         await page.evaluate(() => {
             const tabs = document.querySelectorAll("#inboxTabs button");

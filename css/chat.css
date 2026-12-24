@@ -137,23 +137,8 @@
     font-variant-numeric: tabular-nums;
 }
 
-.message .message-more {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    margin: -5px -7px -5px -2px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    font-size: 11px;
-    letter-spacing: 1px;
-    color: inherit;
-}
-
-.message .message-more:hover {
-    color: var(--text);
-    background: var(--border);
+@media (any-pointer: coarse) {
+    .message, .chat-photo img { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 }
 
 .message-check {
@@ -197,9 +182,4 @@
         padding: 9px 12px;
     }
 
-    .message .message-more {
-        width: 32px;
-        height: 32px;
-        margin-block: -7px;
-    }
 }

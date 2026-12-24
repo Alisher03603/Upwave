@@ -1,9 +1,11 @@
+import { zoomablePhoto } from "./photoZoom.js";
 import { acceptedFiles, checkFile } from "../services/chatActions.js";
 import { button, byId, el } from "./chatDetails.js";
 
 import { enablePush, pushLabel } from "../services/notifications.js";
 import { inboxAction } from "../services/inbox.js";
 import { groupAction } from "../services/groups.js";
+import { openMediaEditor } from "./mediaEditor.js";
 
 const icons = {
     bell:"M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0",
@@ -14,6 +16,8 @@ const icons = {
     block: "M5 5l14 14 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
     group: "M3 20a6 6 0 0 1 12 0M9 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8M16 4a4 4 0 0 1 0 7m1 3q4 2 4 6",
     photo: "M3 4h18v16H3z M3 15l5-5 6 6 3-3 4 4 M16 8h.1",
+    file: "M6 3h8l4 4v14H6zM14 3v5h5",
+    camera: "M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
     poll: "M5 20V10m7 10V4m7 16v-7"
 };
 
@@ -42,12 +46,49 @@ export function initChatMenus({ current, chats, jump, run, notify, showGroup }) 
     const body = byId("chatDialogBody");
     const error = byId("chatActionError");
     const closeButton = byId("closeChatDialog");
-    let previewUrl;
+    let editor;
+    const recentMedia = [];
+    const mobile = matchMedia("(max-width: 700px), (pointer: coarse) and (max-height: 540px)");
+    const urls = new Set();
+    let camera;
+    function rememberMedia(file) {
+        const index = recentMedia.findIndex(item =>
+            item.name === file.name && item.size === file.size && item.lastModified === file.lastModified);
+        if (index >= 0) recentMedia.splice(index, 1);
+        recentMedia.unshift(file);
+        recentMedia.splice(9);
+    }
 
     function release() {
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-        previewUrl = null;
+        body.querySelector(".media-picker")?.dispose?.();
+        camera?.close();
+        for (const url of urls) URL.revokeObjectURL(url);
+        urls.clear();
+        editor?.close();
+        editor = null;
         body.replaceChildren();
+        dialog.classList.remove("attachment-picker");
+        dialog.style.removeProperty("left");
+        dialog.style.removeProperty("top");
+    }
+
+    function placeAttachmentPicker() {
+        if (!dialog.classList.contains("attachment-picker")) return;
+        if (mobile.matches) {
+            dialog.style.removeProperty("left");
+            dialog.style.removeProperty("top");
+            return;
+        }
+        const anchor = byId("chatAttach").getBoundingClientRect();
+        const box = dialog.getBoundingClientRect();
+        const gap = 10;
+        let left = anchor.left;
+        let top = anchor.top - box.height - gap;
+        if (top < 10) top = anchor.bottom + gap;
+        left = Math.max(10, Math.min(left, innerWidth - box.width - 10));
+        top = Math.max(10, Math.min(top, innerHeight - box.height - 10));
+        dialog.style.left = String(Math.round(left)) + "px";
+        dialog.style.top = String(Math.round(top)) + "px";
     }
 
     function close() {
@@ -62,12 +103,16 @@ export function initChatMenus({ current, chats, jump, run, notify, showGroup }) 
         error.textContent = value ? "Сохраняем…" : "";
     }
 
+    window.addEventListener("resize", placeAttachmentPicker, { passive: true });
+
     function show(title, ...children) {
         release();
         byId("chatDialogTitle").textContent = title;
         busy(false);
         body.append(...children);
+        if (body.querySelector(".media-picker")) dialog.classList.add("attachment-picker");
         if (!dialog.open) dialog.showModal();
+        placeAttachmentPicker();
         body.scrollTop = 0;
     }
 
@@ -253,6 +298,9 @@ export function initChatMenus({ current, chats, jump, run, notify, showGroup }) 
         if (!file) return;
         error.textContent = checkFile(file);
         if (error.textContent) return;
+        if (file.type.startsWith("image/") || file.type.startsWith("video/")) {
+            rememberMedia(file);
+        }
         if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
             if (!/\.(txt|pdf|zip)$/i.test(file.name) || file.name.length>180) {
                 error.textContent="Проверьте имя и расширение документа.";
@@ -263,51 +311,171 @@ export function initChatMenus({ current, chats, jump, run, notify, showGroup }) 
                 button("Отправить",()=>run("media",{file,text:""}),"chat-primary"));
             return;
         }
-        const photo = file.type.startsWith("image/");
-        const media = el(photo ? "img" : "video", "chat-preview");
-        const caption = field("Подпись к файлу", 1000);
-        const send = button("Отправить", () => run("media", { file, text: caption.value.trim() }), "chat-primary");
-        show(photo ? "Отправить фото" : "Отправить видео", media, caption, send);
-        send.disabled = true;
-        media.addEventListener(photo ? "load" : "loadedmetadata", () => {
-            send.disabled = false;
-        }, { once: true });
-        previewUrl = URL.createObjectURL(file);
-        if (photo) media.alt = "Предпросмотр";
-        else {
-            media.controls = true;
-            media.playsInline = true;
+        const target=current();
+        editor=openMediaEditor(file,{
+            async done(output,text){
+                if(current()!==target || !editor?.open || !dialog.open)throw Error("Чат закрыт");
+                if(!await run("media",{file:output,text}))throw Error("Не удалось отправить. Проверьте связь и повторите.");
+            }
+        });
+    }
+
+    function takePhoto(onPhoto, fallback) {
+        const panel = el("dialog", "up-camera");
+        camera = panel;
+        panel.setAttribute("aria-label", "Камера");
+        const video = el("video");
+        video.muted = video.playsInline = true;
+        const status = el("span", "", "Открываем камеру…");
+        const exit = button("Закрыть", () => panel.close());
+        const shot = button("", capture, "shutter");
+        shot.setAttribute("aria-label", "Сделать снимок");
+        shot.disabled = true;
+        const controls = el("div");
+        controls.append(exit, shot);
+        panel.append(video, status, controls);
+        document.body.append(panel);
+        panel.showModal();
+        function stop() {
+            video.srcObject?.getTracks().forEach(track => track.stop());
+            video.srcObject = null;
         }
-        media.onerror = () => {
-            if (!media.isConnected) return;
-            send.disabled = true;
-            error.textContent = "Этот файл не открывается. Попробуйте другой формат.";
+        function hide() { if (document.hidden) panel.close(); }
+        document.addEventListener("visibilitychange", hide);
+        panel.onclose = () => {
+            stop();
+            document.removeEventListener("visibilitychange", hide);
+            panel.remove();
+            if (camera === panel) camera = null;
         };
-        media.src = previewUrl;
+        async function start() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {facingMode:{ideal:"environment"}, width:{ideal:1920}}, audio:false
+                });
+                if (!panel.open) return stream.getTracks().forEach(track=>track.stop());
+                video.srcObject = stream;
+                await video.play();
+                status.hidden = true;
+                shot.disabled = false;
+            } catch {
+                stop();
+                status.textContent = "Нет доступа к камере. Проверьте разрешение или откройте камеру устройства.";
+                shot.classList.remove("shutter");
+                shot.removeAttribute("aria-label");
+                shot.textContent = "Камера устройства";
+                shot.disabled = false;
+                shot.onclick = () => { panel.close(); fallback(); };
+            }
+        }
+        function capture() {
+            if (!video.videoWidth || !video.videoHeight) return;
+            shot.disabled = true;
+            const canvas = el("canvas");
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext("2d").drawImage(video,0,0);
+            canvas.toBlob(blob => {
+                if (!panel.open) return;
+                if (!blob) {
+                    status.hidden = false;
+                    status.textContent = "Не удалось сохранить снимок";
+                    shot.disabled = false;
+                    return;
+                }
+                stop();
+                panel.close();
+                onPhoto(new File([blob], "Upwave-"+Date.now()+".jpg", {type:"image/jpeg"}));
+            }, "image/jpeg", .94);
+        }
+        start();
     }
 
     byId("chatAttach").onclick = () => {
-        if (!current() || current().canSend === false || byId("messageInput").disabled) return;
-        const input = el("input");
-        input.type = "file";
-        input.accept = acceptedFiles;
-        input.hidden = true;
-        input.onchange = () => {
-            preview(input.files[0]);
-            input.value = "";
-        };
-        const rights=current().rights;
-        show("Добавить в чат", input);
-        if (!rights || rights.includes("media")) body.append(option("photo", "Медиа или документ", () => input.click()),
-            el("p", "", "До 25 МБ · JPG, PNG, WebP, MP4, WebM, MOV, PDF, TXT или ZIP"));
-        if (!rights || rights.includes("poll")) body.append(option("poll", "Создать опрос", createPoll));
+        const chat = current();
+        if (!chat || chat.canSend === false || byId("messageInput").disabled) return;
+        const allowed = key => !chat.rights || chat.rights.includes(key);
+        if (!allowed("media") && !allowed("poll")) return;
+        const wrap = el("div", "media-picker");
+        const grid = el("div", "attach-grid");
+        function renderGrid() {
+            for (const url of urls) URL.revokeObjectURL(url);
+            urls.clear();
+            const cameraTile = option("camera", "Камера", () => {
+                if (navigator.mediaDevices?.getUserMedia) takePhoto(selected, () => pick("camera"));
+                else pick("camera");
+            });
+            cameraTile.classList.add("attach-camera");
+            grid.replaceChildren(cameraTile);
+            for (const file of recentMedia) {
+                const item = button("", () => selected(file), "attach-thumb");
+                item.setAttribute("aria-label", file.name);
+                const video = file.type.startsWith("video/");
+                const media = el(video ? "video" : "img");
+                const url = URL.createObjectURL(file);
+                urls.add(url);
+                if (video) {
+                    media.muted = media.playsInline = true;
+                    media.preload = "metadata";
+                    item.append(el("span", "", "Видео"));
+                } else media.alt = "";
+                media.src = url + (video ? "#t=0.01" : "");
+                item.append(media);
+                grid.append(item);
+            }
+            if (!recentMedia.length) {
+                const gallery = option("photo", "Выбрать из галереи", () => pick("media"));
+                gallery.classList.add("attach-empty");
+                grid.append(gallery);
+            }
+        }
+        function selected(file) {
+            if (!file || !wrap.isConnected || current() !== chat || !allowed("media")) return;
+            preview(file);
+            if (wrap.isConnected && mobile.matches) renderGrid();
+            placeAttachmentPicker();
+        }
+        function pick(kind) {
+            const input = el("input");
+            input.type = "file";
+            input.accept = acceptedFiles.split(",").filter(t => /^(image|video)\//.test(t) === (kind !== "file")).join(",");
+            if (kind === "camera") {
+                input.accept = "image/*";
+                input.setAttribute("capture","environment");
+            }
+            input.onchange = () => selected(input.files[0]);
+            input.click();
+        }
+        if (allowed("media")) {
+            const actions = el("div","attach-actions");
+            const gallery = option("photo","Фото или видео",()=>pick("media"));
+            const files = option("file","Файл",()=>pick("file"));
+            actions.append(gallery,files);
+            wrap.append(actions,grid);
+            const layout = () => {
+                if (mobile.matches) {
+                    gallery.lastChild.textContent = "Галерея";
+                    renderGrid();
+                } else {
+                    gallery.lastChild.textContent = "Фото или видео";
+                    for (const url of urls) URL.revokeObjectURL(url);
+                    urls.clear();
+                    grid.replaceChildren();
+                }
+            };
+            layout();
+            mobile.addEventListener("change",layout);
+            wrap.dispose = () => mobile.removeEventListener("change",layout);
+        }
+        if (allowed("poll")) wrap.append(option("poll","Опрос",createPoll));
+        show("Вложения",wrap);
     };
 
     function view(url) {
         const image = el("img", "chat-preview full");
         image.alt = "Фото из чата";
         image.src = url;
-        show("Фото", image);
+        show("Фото", zoomablePhoto(image));
     }
     return { close, message, block, busy, pins, view };
 }

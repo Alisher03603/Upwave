@@ -35,6 +35,7 @@ export function setProfileUser(user, onWrite, onGroup) {
     owner = user;
     writeTo = onWrite;
     warmBanner(user);
+    document.dispatchEvent(new CustomEvent("upwave:profile-user", { detail: user }));
 }
 
 function feedback(text) {
@@ -154,6 +155,10 @@ function showBanner(item) {
 
 function dispose() {
     if (!view) return;
+    panel.style.removeProperty("--scale");
+    panel.style.removeProperty("--focus");
+    panel.style.removeProperty("--pigment");
+    panel.removeAttribute("data-shape");
     byId("profileViewer").close();
     clearInterval(view.expiration);
     byId("shared").hidden=true;
@@ -366,9 +371,9 @@ function edit(state) {
                 state.banner = banner || null;
                 state.bannerFailed = false;
             }
-            Object.assign(owner, saved);
-            document.dispatchEvent(new Event("upwave:profile-saved"));
             Object.assign(state.profile, saved);
+            Object.assign(owner, saved);
+            document.dispatchEvent(new CustomEvent("upwave:profile-saved", { detail: owner }));
             leaveEditor(state);
             feedback("Профиль сохранён");
         }
