@@ -149,10 +149,8 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
     }
     birth.onchange = country.onchange = updateChoices;
     updateChoices();
-    setupPalette(profile.frameColor, () => { dirty = true; });
-
     byId("settingsUnavailable").hidden = profile.supportsSettings;
-    byId("privateFields").disabled = byId("frameFields").disabled = !profile.supportsSettings;
+    byId("privateFields").disabled = !profile.supportsSettings;
     if (!profile.supportsSettings) {
         byId("bannerFileInput").accept = "image/jpeg,image/png,image/webp";
         byId("changeBannerButton").textContent = "Выбрать фото";
@@ -228,7 +226,6 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
             return;
         }
         const settings = profile.supportsSettings ? {
-            frameColor: byId("frameColor").value,
             birthDate: birth.value || null,
             country: country.value || null,
             showBirthday: Boolean(birth.value && shareDay.checked),

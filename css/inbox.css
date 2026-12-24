@@ -8,11 +8,24 @@
     top: 0;
     z-index: 2;
     display: flex;
-    padding: 2px 12px 8px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--border);
     background: var(--sidebar);
     gap: 2px;
     overflow-x: auto;
     scrollbar-width: none;
+}
+#inboxTabs::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: max(0px, calc(var(--tab-width, 0px) - 16px));
+    transform: translateX(calc(var(--tab-left, 0px) + 8px));
+    border-radius: 4px 4px 0 0;
+    background: var(--accent);
+    transition: transform .24s cubic-bezier(.2,.75,.25,1), width .22s ease;
 }
 #inboxTabs button,
 .ib-kinds button,
@@ -33,37 +46,61 @@
 }
 #inboxTabs button {
     flex: 1 0 auto;
-    min-height: 36px;
-}
-#inboxTabs:has(span:not(:empty)) button {
-    padding-inline: 4px;
-    font-size: 12px;
-    gap: 3px;
+    min-height: 43px;
+    font-weight: 600;
+    padding: 7px 3px 9px;
+    outline-offset: -3px;
+    white-space: nowrap;
+    gap: 5px;
 }
 #inboxTabs span:not(:empty) {
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 20px;
+    line-height: 18px;
     font-size: 11px;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
-    color: var(--accent);
+    background: var(--surface-hover);
+    color: var(--text-secondary);
+}
+#inboxTabs [aria-pressed="true"] span:not(:empty) {
+    background: var(--accent);
+    color: var(--accent-contrast);
+}
+@container (max-width: 355px) {
+    #inboxTabs { padding-inline: 5px; gap: 0; }
+    #inboxTabs:has(span:not(:empty)) button {
+        font-size: 12px;
+        padding-inline: 1px;
+        gap: 3px;
+    }
+    #inboxTabs span:not(:empty) {
+        min-width: 16px;
+        padding: 0 3px;
+        line-height: 16px;
+        font-size: 10px;
+    }
 }
 #inboxTabs span:empty,
 .ib-error:empty {
     display: none;
 }
-#inboxTabs [aria-pressed="true"],
+#inboxTabs [aria-pressed="true"] { color: var(--accent); }
 .ib-kinds [aria-pressed="true"] {
     color: var(--accent);
     background: var(--accent-soft);
 }
-.sidebar-section .section-heading {
-    padding-bottom: 3px;
-    min-height: 32px;
-}
 .ib-archive {
-    margin-left: auto;
-    font-size: 12px;
-    padding-block: 6px;
+    display: flex;
+    margin: 5px 8px -3px;
+    gap: 9px;
+    min-height: 38px;
+    width: calc(100% - 16px);
+    justify-content: flex-start;
+    padding-inline: 14px;
 }
+.ib-archive[aria-pressed="true"] { color: var(--accent); }
 .ib-icon {
     display: inline-block;
     width: 17px;
@@ -88,6 +125,11 @@
 }
 .chat-item-bottom .ib-icon {
     color: var(--accent);
+}
+.chat-item.pinned .ib-icon[aria-label="Закреплено"] {
+    color: var(--accent);
+    fill: var(--accent-soft);
+    stroke-width: 1.9;
 }
 .chat-item-top:has(.ib-icon) {
     gap: 5px;
@@ -264,6 +306,7 @@
     }
 }
 @media (prefers-reduced-motion: reduce) {
+    #inboxTabs::after, #inboxTabs button { transition: none; }
     .ib-dialog[open] {
         animation: none;
     }

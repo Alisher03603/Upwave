@@ -7,6 +7,7 @@
     width: clamp(420px, 36vw, 540px);
     max-width: 100%;
     height: 100vh;
+    height: 100vh;
     height: 100dvh;
     max-height: none;
     padding: 0;
@@ -115,7 +116,7 @@
     place-items: center;
     aspect-ratio: 1;
     border-radius: 25%;
-    border: 3px solid var(--frame-color, white);
+    border: 2px solid var(--sidebar);
     background: linear-gradient(145deg, #2d4968, #233047);
     overflow: hidden;
     box-shadow: 0 10px 24px #04091a52;
@@ -592,25 +593,6 @@
     isolation: isolate;
 }
 
-.profile-frame::before {
-    content: "";
-    position: absolute;
-    inset: -4px;
-    z-index: 0;
-    border-radius: 30%;
-    background: conic-gradient(
-        from 0deg,
-        var(--frame-color, #bd7954),
-        #dfc59c,
-        #9aaa91,
-        #aaa1b8,
-        #c48f92,
-        #d7b58e,
-        var(--frame-color, #bd7954)
-    );
-    animation: upwave-frame-turn 18s linear infinite;
-}
-
 .profile-avatar {
     position: relative;
     z-index: 1;
@@ -1015,8 +997,6 @@
 [data-theme="light"] .profile-hero { color: #fffaf5; }
 [data-theme="light"] .profile-avatar { border-color: var(--sidebar); }
 
-@keyframes upwave-frame-turn { to { transform: rotate(360deg); } }
-
 @media (max-width: 700px) {
     .profile-panel { width: 100%; max-width: 100%; border: 0; }
     .profile-panel::backdrop { background: var(--bg); }
@@ -1037,8 +1017,86 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .profile-frame::before { animation: none !important; }
     .profile-panel *,
     .profile-panel *::before,
     .profile-panel *::after { transition: none !important; }
+}
+
+/* Profile is a dedicated workspace on every viewport, including desktop. */
+#profileOverlay.profile-panel {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+#profileOverlay .profile-sheet {
+    min-height: 100%;
+    position: relative;
+}
+
+#profileOverlay .profile-bar {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    padding-top: calc(10px + env(safe-area-inset-top));
+    background: transparent;
+    border-bottom: 0;
+    pointer-events: none;
+}
+
+#profileOverlay .profile-bar > button {
+    pointer-events: auto;
+    color: #fff;
+    background: rgba(18, 21, 18, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+#profileOverlay .profile-bar > button:hover {
+    background: rgba(18, 21, 18, 0.58);
+}
+
+#profileOverlay .profile-bar h2 {
+    visibility: hidden;
+}
+
+#profileOverlay .profile-avatar {
+    border: 2px solid var(--sidebar);
+}
+
+#profileOverlay .profile-frame {
+    isolation: auto;
+}
+
+/* The banner follows the available width instead of staying a shallow strip. */
+.profile-panel:not(.cover-only) .profile-hero {
+    overflow: hidden;
+}
+
+.profile-panel:not(.cover-only) #profileContent > .profile-hero {
+    min-height: clamp(260px, min(45vh, 25vw), 420px);
+    padding: 72px 5vw 34px;
+}
+
+.profile-panel:not(.cover-only) #profileVideo {
+    height: var(--video-height, 100%);
+    top: var(--video-top, 0%);
+    bottom: auto;
+}
+
+#profileOverlay.profile-panel[open] {
+    animation: profile-fullscreen-in .2s ease-out;
+}
+
+@keyframes profile-fullscreen-in {
+    from { opacity: 0; }
 }

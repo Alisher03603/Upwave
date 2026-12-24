@@ -20,20 +20,37 @@ export function initNavigation(chats, onSelect) {
             : chats;
     }
 
-    searchInput.addEventListener("input", () => {
+    function clearSearch() {
+        searchInput.value = "";
+        searchInput.dispatchEvent(new Event("input"));
+        searchInput.focus({ preventScroll: true });
+    }
+    const clear = document.getElementById("clearSearch");
+    searchInput.parentElement.onclick = event => {
+        if (!event.target.closest("button")) searchInput.focus({ preventScroll: true });
+    };
+    clear.onmousedown = event => event.preventDefault();
+    clear.onclick = clearSearch;
+    searchInput.onkeydown = event => {
+        if (event.key !== "Escape" || event.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (searchInput.value) clearSearch();
+        else searchInput.blur();
+    };
+
+    searchInput.oninput = () => {
         clearTimeout(searchTimeout);
 
         const requestId = ++searchRequest;
+        if (!searchInput.value.trim()) {
+            onSelect(null, getChats(), []);
+            return;
+        }
 
         searchTimeout = setTimeout(async () => {
             const query = searchInput.value.trim();
             const currentChats = getChats();
-
-            // Пустой поисковый запрос.
-            if (!query) {
-                onSelect(null, currentChats, []);
-                return;
-            }
 
             const normalizedQuery = query.toLowerCase();
 
@@ -85,5 +102,5 @@ export function initNavigation(chats, onSelect) {
             }
 
         }, 300);
-    });
+    };
 }

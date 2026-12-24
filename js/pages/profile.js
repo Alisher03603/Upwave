@@ -42,7 +42,49 @@ function toggleMenu(open) {
     if (open) byId("profileCopy").focus();
 }
 
+// Measure the common black margins of several frames of the local blob.
+let margins;
+function resetCrop() {
+    margins = null;
+    video.style.removeProperty("--video-height");
+    video.style.removeProperty("--video-top");
+}
+
+function measureCrop() {
+    if (video.readyState < 2 || margins?.count >= 3 || !video.src.startsWith("blob:")) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 96;
+    canvas.height = 120;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, 96, 120);
+    const pixels = ctx.getImageData(0, 0, 96, 120).data;
+    function dark(y) {
+        let lit = 0;
+        for (let i = y * 384; i < (y + 1) * 384; i += 4) {
+            if (Math.max(pixels[i], pixels[i+1], pixels[i+2]) > 18 && ++lit > 4) return false;
+        }
+        return true;
+    }
+    let top = 0, bottom = 0;
+    while (top < 120 && dark(top)) top++;
+    while (bottom < 120 && dark(119 - bottom)) bottom++;
+    if (top + bottom > 96) return;
+    margins ??= { top, bottom, count: 0 };
+    margins.top = Math.min(margins.top, top);
+    margins.bottom = Math.min(margins.bottom, bottom);
+    margins.count++;
+    top = margins.top >= 4 ? margins.top : 0;
+    bottom = margins.bottom >= 4 ? margins.bottom : 0;
+    const visible = 120 - top - bottom;
+    video.style.setProperty("--video-height", 12000 / visible + "%");
+    video.style.setProperty("--video-top", -100 * top / visible + "%");
+}
+video.addEventListener("loadeddata", measureCrop);
+video.addEventListener("timeupdate", measureCrop);
+
 function releaseVideo() {
+    resetCrop();
     video.pause();
     video.removeAttribute("src");
     video.load();
@@ -94,6 +136,7 @@ function showBanner(item) {
         return;
     }
     if (video.src !== item.url) {
+        resetCrop();
         video.muted = true;
         video.src = item.url;
         view.paused = reducedMotion.matches || Boolean(navigator.connection?.saveData);
@@ -242,7 +285,6 @@ function render(state) {
     byId("profileDisplayName").textContent = profile.displayName || profile.username;
     byId("profileHandle").textContent = "@" + profile.username;
     byId("profileInitial").textContent = Array.from(profile.displayName || profile.username || "?")[0].toUpperCase();
-    byId("profileHero").style.setProperty("--frame-color", profile.frameColor);
     profileFacts(state);
     showPhoto("profilePhoto", profile.avatarUrl);
     byId("profilePhoto").onerror = event => { event.target.hidden = true; };

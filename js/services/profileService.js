@@ -24,7 +24,6 @@ export async function loadProfile(id, own) {
         avatarUrl: row.avatar_url, avatarPath: row.avatar_path,
         bannerPath: row.banner_path, supportsBanner,
         supportsSettings: !details.error && Boolean(details.data),
-        frameColor: settings.frameColor || "#ffffff",
         birthDate: own ? settings.birthDate || "" : "",
         birthday: settings.birthday || "",
         country: settings.country || "",

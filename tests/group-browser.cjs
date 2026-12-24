@@ -16,7 +16,7 @@ module.exports = async function browserTest({ one, g, user }) {
             console.error(e.message);
         });
         await page.exposeFunction("rpc", async (name, args) => {
-            assert.match(name, /^upwave_(inbox|saved|group_(space|index|action|feed)|chat_(action|snapshot))$/);
+            assert.match(name, /^upwave_(inbox|saved|group_(space|index|action|feed)|chat_(action|snapshot)|navigator_(list|manage|favorite))$/);
             try {
                 const data = await one(
                     "select public." +
@@ -42,7 +42,15 @@ module.exports = async function browserTest({ one, g, user }) {
             let body = fs.readFileSync(file, "utf8");
             if (file === "js/services/supabase.js")
                 body = `export const supabase={
-                    auth:{onAuthStateChange(){}},rpc:window.rpc,
+                    auth:{onAuthStateChange(){}},
+                    rpc(name, args) {
+                        if (name === "upwave_status") {
+                            window.statusRequests.push(args.p_user);
+                            return {data: [{online: args.p_user === "visible" ? true : null}]};
+                        }
+                        if (name === "upwave_search_messages") return {data: []};
+                        return window.rpc(name, args);
+                    },
                     functions:{invoke: async (name,{body})=>{
                         if(name!=="bright-api") return {};
                         window.inviteCalls.push(body.action);
@@ -67,6 +75,7 @@ module.exports = async function browserTest({ one, g, user }) {
                 };`;
             if (file === "js/services/chatService.js")
                 body = body
+                    .replace("const text = content.trim();", "window.sentPlace={chatId,content}; return {id:'local-map-test',text:content,createdAt:new Date().toISOString()};")
                     .replace(
                         "function loadUserChats(userId) {",
                         `function loadUserChats(userId) {
@@ -83,6 +92,12 @@ module.exports = async function browserTest({ one, g, user }) {
                     `
                 currentUser={id:"${user}",username:"user1"};
                 window.inviteCalls=[];
+                window.statusRequests=[];
+                window.roleForMap=role=>currentUser.role=role;
+                window.previewInbox = rows => {
+                    userChats = rows;
+                    updateChatList(rows, []);
+                };
                 window.setInviteRole=role=>updateInviteManager(role ? {...currentUser,role} : null);
                 document.body.classList.add("app-ready");
                 document.getElementById("authScreen").hidden=true;
@@ -145,6 +160,11 @@ module.exports = async function browserTest({ one, g, user }) {
         assert.equal(await rendered.count(),1);
         assert.ok((await rendered.textContent()).includes(incoming.content));
         const favRow=page.locator(".chat-item").filter({hasText:"Избранное"});
+        await page.evaluate(() => {
+            const tabs = document.querySelectorAll("#inboxTabs button");
+            for (const i of [1, 2, 3, 0]) tabs[i].click();
+        });
+        await page.waitForFunction(() => document.querySelector("#inboxTabs button").ariaPressed === "true");
         await favRow.click({button:"right"});
         await page.getByText("Мои материалы",{exact:true}).click();
         await page.waitForSelector(".ib-results button span");
@@ -245,6 +265,8 @@ module.exports = async function browserTest({ one, g, user }) {
         await click("#gsBody .gs-solid");
         await page.waitForSelector("#groupSpace", { state: "hidden" });
         await page.waitForSelector("#welcomeScreen");
+        await require("./navigator-browser.cjs")(page);
+        await require("./inbox-browser.cjs")(page);
         assert.deepEqual(errors, []);
         console.log("Group UI: OK");
     } finally {

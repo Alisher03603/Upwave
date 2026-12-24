@@ -3,10 +3,12 @@ import { initGroups } from "./components/groupSpace.js";
 import { groupIndex } from "./services/groups.js";
 import { initChatTools } from "./components/chatTools.js";
 import { renderChatList } from "./components/chatList.js";
+import { resetInboxActivity } from "./components/inboxActivity.js";
 import {initInboxMenu,quiet} from "./components/inboxMenu.js";
 import { markRead, refreshInbox, setPreview } from "./services/inbox.js";
 import { updateInviteManager } from "./components/inviteManager.js";
 import { updateShieldPanel } from "./components/shieldPanel.js";
+import { initNavigator } from "./components/navigator.js";
 import { initMenu } from "./components/menu.js";
 import { initNewChat } from "./components/newChat.js";
 
@@ -49,6 +51,7 @@ import {
 let activeChat = null;
 let currentUser = null;
 let pendingNotificationChatId = null;
+let restoringChatFromUrl = false;
 // Не отправляем черновики на сервер и не записываем их на диск.
 const chatDrafts = new Map();
 let userChats = [];
@@ -735,7 +738,8 @@ async function showMessenger(authUser) {
     // Открываем диалог, указанный в push-уведомлении.
     const requestedChatId =
         new URLSearchParams(location.search).get("openChat") ||
-        pendingNotificationChatId;
+        pendingNotificationChatId ||
+        chatIdFromUrl();
 
     pendingNotificationChatId = null;
 
@@ -751,7 +755,9 @@ async function showMessenger(authUser) {
         );
 
         if (requestedChat) {
+            restoringChatFromUrl = true;
             await selectChat(requestedChat);
+            restoringChatFromUrl = false;
         }
     }
 }
@@ -762,6 +768,22 @@ async function showMessenger(authUser) {
 
 function isMobileView() {
     return window.matchMedia("(max-width: 700px)").matches;
+}
+
+function chatIdFromUrl() {
+    if (!location.hash.startsWith("#chat=")) return null;
+    return decodeURIComponent(location.hash.slice(6));
+}
+
+function updateChatUrl(chat, replace = false) {
+    const url = location.pathname + location.search + "#chat=" + encodeURIComponent(chat.id);
+    history[replace || restoringChatFromUrl ? "replaceState" : "pushState"]({ upwaveChat: true, chatId: String(chat.id) }, "", url);
+}
+
+function clearChatUrl() {
+    if (location.hash.startsWith("#chat=")) {
+        history.replaceState(history.state, "", location.pathname + location.search);
+    }
 }
 
 function initMobileNavigation() {
@@ -776,6 +798,14 @@ function initMobileNavigation() {
     });
 
     window.addEventListener("popstate", () => {
+        const requestedChatId = chatIdFromUrl();
+        if (requestedChatId) {
+            const requestedChat = userChats.find(chat => String(chat.id) === requestedChatId);
+            if (requestedChat) {
+                selectChat(requestedChat);
+                return;
+            }
+        }
         if (groups.opened()) {
             groups.close();
             if (activeChat && isMobileView()) history.pushState({ upwaveChat: true }, "");
@@ -834,6 +864,8 @@ function closeChat(updateHistory = true) {
             ignoreNextPopState = true;
             history.back();
         }
+    } else if (updateHistory) {
+        clearChatUrl();
     }
 }
 
@@ -916,9 +948,7 @@ async function selectChat(chat, targetMessageId = null) {
 
     document.querySelector(".app").classList.add("chat-open");
 
-    if (isMobileView() && !wasChatOpen) {
-        history.pushState({ upwaveChat: true }, "");
-    }
+    if (!wasChatOpen || chatIdFromUrl() !== String(chat.id)) updateChatUrl(chat);
 
     if (
         (cacheIsFresh && !targetMessageId)
@@ -1175,19 +1205,15 @@ function updateChatList(
         messages,
         selectSearchMessage,
         userChats,
-        chatDrafts
+        chatDrafts,
+        currentUser?.id
     );
 
-    const chatCount = document.getElementById("chatCount");
-
-    if (chatCount) {
-        chatCount.textContent = rows.length;
-        if(!rows.length&&!messages.length){
-            const hint=document.createElement("p");
-            hint.className="ib-empty";
-            hint.textContent=empty;
-            document.getElementById("chatList").append(hint);
-        }
+    if (!rows.length && !messages.length) {
+        const hint = document.createElement("p");
+        hint.className = "ib-empty";
+        hint.textContent = empty;
+        document.getElementById("chatList").append(hint);
     }
 
     if (activeChat) {
@@ -1228,6 +1254,7 @@ async function handleChatCreated({ id }, stillOpen = () => true) {
 
     if (searchInput) {
         searchInput.value = "";
+        searchInput.dispatchEvent(new Event("input"));
     }
 
     updateChatList(userChats, []);
@@ -1396,6 +1423,18 @@ function initMessages() {
 /* ==============================
    ЗАПУСК МЕССЕНДЖЕРА
 ============================== */
+
+const navigatorPage = initNavigator({
+    user: () => currentUser,
+    chats: () => userChats,
+    share: async (chat, text) => {
+        const sender = currentUser.id;
+        const sent = await sendChatMessage(chat.id, sender, text, chat.type === "direct" && !chat.saved);
+        if (currentUser?.id === sender) receiveMessage?.({
+            id: sent.id, chat_id: chat.id, sender_id: sender, content: sent.text, created_at: sent.createdAt
+        });
+    }
+});
 
 function initApp() {
     initTheme();
@@ -1576,6 +1615,7 @@ window.addEventListener("offline", () => {
 
 supabase.auth.onAuthStateChange(event => {
     if (event === "SIGNED_OUT") {
+        navigatorPage.close();
         updateInviteManager(null);
         updateShieldPanel(null);
         groups.close();
@@ -1585,6 +1625,7 @@ supabase.auth.onAuthStateChange(event => {
         chatDrafts.clear();
         document.getElementById("messageInput").value = "";
         trackActivity(null);
+        resetInboxActivity();
         setProfileUser(null);
         stopRealtimeSubscription();
 

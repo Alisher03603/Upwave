@@ -1,6 +1,43 @@
 
 import {symbol,quiet} from "./inboxMenu.js";
 import { chatTone } from "./chatIdentity.js";
+import { observeInbox } from "./inboxActivity.js";
+
+const clock = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
+const weekday = new Intl.DateTimeFormat("ru-RU", { weekday: "short" });
+const compactDate = new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit" });
+const fullDate = new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit" });
+const calendarDay = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+
+export function inboxTime(date, now = new Date()) {
+    const days = (calendarDay(now) - calendarDay(date)) / 86400000;
+    if (days <= 0) return clock.format(date);
+    if (days === 1) return "Вчера";
+    if (days < 7) return weekday.format(date);
+    return (now.getFullYear() === date.getFullYear() ? compactDate : fullDate).format(date);
+}
+
+function timeLabel(className, timestamp, fallback) {
+    const time = document.createElement("time");
+    time.className = className;
+    const sent = new Date(timestamp);
+    if (timestamp && Number.isFinite(sent.getTime())) {
+        time.dateTime = sent.toISOString();
+        time.textContent = inboxTime(sent);
+        time.title = sent.toLocaleString("ru-RU");
+    } else time.textContent = fallback || "";
+    return time;
+}
+
+function updateDates() {
+    const now = new Date();
+    for (const time of document.querySelectorAll("#chatList time[datetime]")) {
+        time.textContent = inboxTime(new Date(time.dateTime), now);
+    }
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    setTimeout(updateDates, midnight - now + 100);
+}
+updateDates();
 
 /* ==============================
    ПЕРВАЯ БУКВА НИКНЕЙМА
@@ -45,6 +82,7 @@ function renderAvatar(avatar, chat) {
         image.src = chat.avatarUrl;
         image.alt = "";
         image.className = "avatar-image";
+        image.onerror = () => { avatar.textContent = getNicknameInitial(chat.nickname || chat.name); };
 
         avatar.append(image);
         return;
@@ -141,7 +179,8 @@ export function renderChatList(
     messages = [],
     onMessageSelect = () => {},
     allChats = chats,
-    drafts = new Map()
+    drafts = new Map(),
+    viewerId
 ) {
     const chatList = document.getElementById("chatList");
 
@@ -161,6 +200,7 @@ export function renderChatList(
         item.dataset.tone = chat.accent || chatTone(chat.id);
 
         item.className = "chat-item";
+        item.classList.toggle("pinned", Boolean(chat.slot));
         const silent=quiet(chat)||chat.alerts==="silent";
         item.classList.toggle("quiet",silent);
         item.setAttribute("aria-haspopup","dialog");
@@ -171,6 +211,14 @@ export function renderChatList(
         avatar.className = "avatar avatar-cyan";
 
         renderAvatar(avatar, chat);
+        const portrait = document.createElement("span");
+        portrait.className = "chat-portrait";
+        portrait.append(avatar);
+        if (chat.saved) {
+            portrait.append(symbol("saved", "Личный чат"));
+        } else if (chat.type === "direct" && chat.userId && !chat.blocked && chat.canSend !== false) {
+            portrait.dataset.peer = chat.userId;
+        }
 
         const content = document.createElement("span");
         content.className = "chat-item-content";
@@ -182,21 +230,18 @@ export function renderChatList(
         name.className = "chat-item-name";
         name.textContent = chat.name || "Пользователь";
 
-        const time = document.createElement("span");
-        time.className = "chat-item-time";
-        time.textContent = chat.time || "";
+        const time = timeLabel("chat-item-time", chat.lastMessageAt, chat.time);
 
         const bottom = document.createElement("span");
         bottom.className = "chat-item-bottom";
 
         const message = document.createElement("span");
         message.className = "chat-item-message";
-        message.textContent = chat.lastMessage || "Пока нет сообщений";
+        message.textContent = chat.lastMessage || "";
         if (chat.lastMessage) {
             message.title = chat.lastMessage;
         }
 
-        if(chat.saved)top.append(symbol("saved","Личный чат"));
         if(chat.channel)top.append(symbol("channel","Канал"));
         top.append(name);
         if(chat.slot)top.append(symbol("pin","Закреплено"));
@@ -224,9 +269,10 @@ export function renderChatList(
             badge.setAttribute("aria-label", badge.title);
             bottom.append(badge);
         }
-        content.append(top, bottom);
+        content.append(top);
+        if (chat.lastMessage || chat.marked || chat.unread > 0) content.append(bottom);
 
-        item.append(avatar, content);
+        item.append(portrait, content);
 
         item.addEventListener("click", () => {
             onSelect(chat);
@@ -235,6 +281,8 @@ export function renderChatList(
         chatList.append(item);
         if (focusedId === item.dataset.id) item.focus({ preventScroll: true });
     });
+
+    observeInbox(chatList, viewerId);
 
     // Заголовок результатов поиска.
     if (messages.length > 0) {
@@ -295,9 +343,7 @@ export function renderChatList(
                 ? "Групповой чат"
                 : "Личный чат";
 
-        const time = document.createElement("span");
-        time.className = "search-message-time";
-        time.textContent = message.time || "";
+        const time = timeLabel("search-message-time", message.createdAt, message.time);
 
         chatInfo.append(chatName, chatType);
         chatHeader.append(chatIcon, chatInfo, time);

@@ -3,7 +3,7 @@ import { groupAction, groupError } from "../services/groups.js";
 import { inboxAction, savedItems } from "../services/inbox.js";
 
 const paths = {
-    pin: "m14 3 7 7-3 1-5 5-1 4-8-8 4-1 5-5z M8 16l-5 5",
+    pin: "m14 3 7 7-3 1-4 5v4L4 10h4l5-4z M9 15l-6 6",
     up: "M12 20V4m-7 7 7-7 7 7",
     down: "M12 4v16m-7-7 7 7 7-7",
     quiet: "M3 3l18 18M6 7q-1 1-1 6l-2 4h13M9 4q10-4 10 9M10 20q2 2 4 0",
@@ -114,34 +114,62 @@ export function initInboxMenu(api) {
         },
         "ib-archive",
     );
-    byId("chatCount").parentElement.after(archiveButton);
+    tabs.after(archiveButton);
+    archiveButton.hidden = true;
+    const pane = list.parentElement;
+    let scrollTimer;
+    pane.addEventListener("scroll", () => {
+        pane.classList.add("scrolling");
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => pane.classList.remove("scrolling"), 950);
+    }, { passive: true });
+
+    // Размеры вкладок меняются вместе со счётчиками и шириной панели.
+    function alignIndicator() {
+        const active = tabs.querySelector('[aria-pressed="true"]');
+        if (!active?.offsetWidth) return;
+        tabs.style.setProperty("--tab-left", active.offsetLeft + "px");
+        tabs.style.setProperty("--tab-width", active.offsetWidth + "px");
+    }
+    const tabSizes = new ResizeObserver(alignIndicator);
     const buttons = new Map();
     for (const [key, name] of Object.entries(filters)) {
         const tab = button(name, async () => {
+            pane.scrollTop = 0;
+            if (tab.getAttribute("aria-pressed") === "true") return;
             const saved = api.chats().find((c) => c.saved);
             if (!saved) {
                 start({name:"Фильтры"}, true);
                 error.textContent = "Не удалось загрузить настройки. Обновите страницу.";
                 return;
             }
-            if (pending) return;
+            const saving = Boolean(pending);
             pending = key;
             api.redraw();
-            list.parentElement.scrollTop = 0;
-            try {
-                await inboxAction(saved, "filter", key);
-                saved.folder = key;
-            } catch {
-                start({ name: "Фильтры" }, true);
-                error.textContent =
-                    "Не удалось сохранить раздел. Проверьте подключение.";
-            } finally {
+            if (saving) return;
+            // При быстрых переключениях сохраняем последнюю выбранную вкладку.
+            while (pending) {
+                const selected = pending;
+                try {
+                    await inboxAction(saved, "filter", selected);
+                    if (owner !== saved.id) return;
+                    const current = api.chats().find(c => c.id === saved.id);
+                    if (current) current.folder = selected;
+                } catch {
+                    if (owner !== saved.id) return;
+                    if (pending !== selected) continue;
+                    start({ name: "Фильтры" }, true);
+                    error.textContent =
+                        "Не удалось сохранить раздел. Проверьте подключение.";
+                }
+                if (pending !== selected) continue;
                 pending = null;
                 api.redraw();
             }
         });
         tab.append(el("span"));
         tabs.append(tab);
+        tabSizes.observe(tab);
         buttons.set(key, tab);
     }
     function filter(chats, hits) {
@@ -162,9 +190,12 @@ export function initInboxMenu(api) {
                 (a, c) => a + (matches(c, k) ? c.unread || 0 : 0),
                 0,
             );
-            tab.lastChild.textContent = n ? count(n) : "";
+            const label = n ? count(n) : "";
+            if (tab.lastChild.textContent !== label) tab.lastChild.textContent = label;
+            tab.setAttribute("aria-label", filters[k] + (n ? ", непрочитанных сообщений " + n : ""));
         }
-        byId("inboxHeading").textContent = archive ? "Архив" : "Разговоры";
+        alignIndicator();
+        archiveButton.setAttribute("aria-pressed", String(archive));
         archiveButton.replaceChildren(
             symbol(archive ? "up" : "archive"),
             archive ? "К диалогам" : "Архив · " + archived.length,
