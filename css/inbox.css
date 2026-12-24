@@ -311,3 +311,10 @@
         animation: none;
     }
 }
+#chatList .chat-item-message.typing {color:var(--accent);font-weight:550}
+#headerStatus.typing,#headerStatus.typing:empty {display:block;font-size:0}
+#headerStatus.typing::after {content:"печатает…";font-size:13px;color:var(--accent)}
+#pushRequest {position:fixed;z-index:9999;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:min(310px,100% - 32px);padding:16px;background:var(--sidebar);color:var(--text);border:1px solid var(--border-strong);border-radius:16px;box-shadow:var(--shadow-popup);text-align:right}
+#pushRequest p {text-align:left;margin-bottom:12px}
+#pushRequest button {padding:8px 12px;border:0;border-radius:9px;background:none;color:var(--text-secondary)}
+#pushRequest button:last-child {background:var(--accent);color:var(--accent-contrast)}

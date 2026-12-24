@@ -222,7 +222,13 @@ export function initInboxMenu(api) {
         error.textContent = "";
         try {
             if (a === "leave") await groupAction(c.id, "leave");
-            else await inboxAction(c, a, v);
+            else {
+                if(a==="quiet" && v===0 && c.alerts==="silent"){
+                    await groupAction(c.id,"notify",{alerts:"all"});
+                    c.alerts="all";
+                }
+                await inboxAction(c, a, v);
+            }
             if (!api.chats().includes(c)) return;
             dialog.close();
             await api.changed(c, a);
@@ -271,11 +277,11 @@ export function initInboxMenu(api) {
         if (!c.saved)
             row(
                 "quiet",
-                quiet(c) ? "Уведомления отключены" : "Отключить уведомления",
+                quiet(c) || c.alerts==="silent" ? "Уведомления отключены" : "Отключить уведомления",
                 () => {
                     start(c);
-                    if (quiet(c)) {
-                        if (!c.quietUntil.startsWith("9999"))
+                    if (quiet(c) || c.alerts==="silent") {
+                        if (quiet(c) && !c.quietUntil.startsWith("9999"))
                             panel.append(
                                 el(
                                     "p",

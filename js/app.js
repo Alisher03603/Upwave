@@ -1,5 +1,7 @@
 
 import { initGroups } from "./components/groupSpace.js";
+import { initPush, clearChatPush } from "./services/notifications.js";
+import { initTyping, clearTyping, stopComposing } from "./services/typing.js";
 import { groupIndex } from "./services/groups.js";
 import { initChatTools } from "./components/chatTools.js";
 import { renderChatList } from "./components/chatList.js";
@@ -551,6 +553,7 @@ function startRealtimeMessages() {
             chat.unread++;
             announceGroup(chat, newMessage);
         }
+        if(!isOwn) clearTyping(chat.id);
         setPreview(chat, newMessage);
 
         // Если чат открыт — отображаем новое сообщение.
@@ -684,10 +687,16 @@ async function showMessenger(authUser) {
         document.getElementById("messageInput").value = "";
     }
     currentUser = profileResponse;
+    initPush(currentUser.id);
+    initTyping(currentUser.id,()=>activeChat,()=>userChats);
     updateInviteManager(currentUser);
     updateShieldPanel(currentUser);
 
-    setProfileUser(currentUser, writeFromProfile);
+    setProfileUser(currentUser, writeFromProfile, async (id, stillOpen) => {
+        const group = userChats.find(chat => String(chat.id) === String(id));
+        if (group) await selectChat(group);
+        else await handleChatCreated({id}, stillOpen);
+    });
     trackActivity(currentUser.id);
 
     if (chatsResult.status === "fulfilled") {
@@ -840,6 +849,7 @@ function closeChat(updateHistory = true) {
 
     chatTools.close();
     switchDraft(null);
+    stopComposing();
     activeChat = null;
     chatLoadRequest++;
 
@@ -913,7 +923,9 @@ async function selectChat(chat, targetMessageId = null) {
     const wasChatOpen = Boolean(activeChat);
 
     const hasDraftChange = switchDraft(chat);
+    stopComposing();
     activeChat = chat;
+    clearChatPush(chat.id);
     if (hasDraftChange) updateChatList();
     chat.loadingOlder = false;
 
@@ -1330,6 +1342,7 @@ function initMessages() {
 
         setPreview(selectedChat, temporaryMessage);
 
+        stopComposing();
         input.value = "";
 
         if (activeChat?.id === selectedChat.id) {
@@ -1345,7 +1358,7 @@ function initMessages() {
                 selectedChat.id,
                 currentUser.id,
                 text,
-                selectedChat.type === "direct"
+                !selectedChat.saved
             );
 
             const messageIndex = selectedChat.messages.findIndex(
@@ -1429,7 +1442,7 @@ const navigatorPage = initNavigator({
     chats: () => userChats,
     share: async (chat, text) => {
         const sender = currentUser.id;
-        const sent = await sendChatMessage(chat.id, sender, text, chat.type === "direct" && !chat.saved);
+        const sent = await sendChatMessage(chat.id, sender, text, !chat.saved);
         if (currentUser?.id === sender) receiveMessage?.({
             id: sent.id, chat_id: chat.id, sender_id: sender, content: sent.text, created_at: sent.createdAt
         });
@@ -1631,6 +1644,8 @@ supabase.auth.onAuthStateChange(event => {
 
         activeChat = null;
         inboxMenu.reset();
+        initTyping(null);
+        initPush(null);
         currentUser = null;
         pendingNotificationChatId = null;
         userChats = [];
@@ -1753,6 +1768,7 @@ async function syncGroups() {
         console.warn("Не удалось обновить группы", e.code || e.message);
     }
 }
+document.addEventListener("upwave:alerts",()=>{updateChatList();refreshChatSummaries();syncGroups();});
 function announceGroup(chat, message) {
     if (chat.saved || quiet(chat) || chat === activeChat || (chat.type==="group" && (!chat.alerts || chat.alerts==="silent")) || document.hidden) return;
     if (chat.alerts === "mentions" && !message.text.toLowerCase().split(/[^@a-z0-9_]+/).includes("@"+currentUser.username.toLowerCase())) return;
@@ -1805,6 +1821,9 @@ if ("serviceWorker" in navigator) {
 
         if (chat) {
             selectChat(chat);
+        } else if(currentUser && appInitialized){
+            const owner=currentUser;
+            handleChatCreated({id:chatId},()=>currentUser===owner).catch(()=>{pendingNotificationChatId=chatId;});
         } else {
             // Если приложение ещё загружает аккаунт и список чатов,
             // сохраняем ID до завершения загрузки.

@@ -2,11 +2,9 @@
 import { openUserProfile, prepareProfile } from "./profile.js";
 import { chatSubtitle, chatTone } from "../components/chatIdentity.js";
 import { watchActivity } from "../services/activity.js";
-import { supabase } from "../services/supabase.js";
+import { isTyping } from "../services/typing.js";
 
 let stopHeaderActivity;
-let stopTyping;
-const typingTab = crypto.randomUUID?.() || Math.random().toString(36).slice(2);
 
 /* ==============================
    ПРОВЕРКА ПОЛОЖЕНИЯ ПРОКРУТКИ
@@ -84,37 +82,11 @@ export function openChat(chat, showGroup) {
 
     stopHeaderActivity?.();
     stopHeaderActivity = null;
-    stopTyping?.();
-    stopTyping = null;
+    headerStatus.classList.toggle("typing",isTyping(chat.id));
     headerStatus.textContent = chatSubtitle(chat);
     if (chat.type !== "group" && chat.userId && !chat.saved) {
         stopHeaderActivity = watchActivity(chat.userId, headerStatus);
-        const input = document.getElementById("messageInput");
-        const channel = supabase.channel("upwave-typing-" + chat.id);
-        let timer;
-        const send = typing => channel.send({
-            type: "broadcast",
-            event: "typing",
-            payload: { tab: typingTab, typing }
-        }).catch(() => {});
-        channel.on("broadcast", { event: "typing" }, ({ payload }) => {
-            if (payload?.tab === typingTab) return;
-            clearTimeout(timer);
-            if (payload?.typing) {
-                headerStatus.textContent = "печатает";
-                timer = setTimeout(() => {
-                    stopHeaderActivity?.();
-                    stopHeaderActivity = watchActivity(chat.userId, headerStatus);
-                }, 2500);
-            }
-        }).subscribe();
-        const onInput = () => send(Boolean(input.value.trim()));
-        input?.addEventListener("input", onInput);
-        stopTyping = () => {
-            clearTimeout(timer);
-            input?.removeEventListener("input", onInput);
-            supabase.removeChannel(channel);
-        };
+
     }
 
     const canOpenProfile =

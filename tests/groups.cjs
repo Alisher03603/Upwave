@@ -37,6 +37,11 @@ insert into chat_members(chat_id,user_id) select '${uid(8)}',id from profiles wh
         await db.exec(fs.readFileSync("supabase/migrations/" + file + ".sql", "utf8"));
     }
     await db.exec(fs.readFileSync("supabase/migrations/20261224000200_navigator_list.sql", "utf8"));
+    await db.exec(`create schema realtime; create table realtime.messages(extension text);
+        create function realtime.topic() returns text language sql as $$select ''::text$$;
+        create table realtime.sent(topic text,payload jsonb);
+        create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$insert into realtime.sent values($3,$1)$$;`);
+    await db.exec(fs.readFileSync("supabase/migrations/20261225000200_chat_notifications.sql","utf8"));
     // The integration suite creates several fixture groups. Keep the production
     // defaults intact while allowing the fixture setup to exercise other RPCs.
     await db.exec("update upwave_shield.settings set group_limit=20, message_limit=100, search_limit=200, upload_limit=300");
@@ -87,7 +92,22 @@ insert into chat_members(chat_id,user_id) select '${uid(8)}',id from profiles wh
     await inbox(overflow,"unpin");
     await inbox(extra,"restore");
     await as(2);
+    await one("select upwave_typing($1,true)",[direct]);
+    await one("select upwave_typing($1,true)",[g]);
+    await db.exec("reset role");
+    assert.equal(await one("select count(*)::int from realtime.sent"),1);
+    assert.equal(await one("select topic from realtime.sent"),"upwave-type:"+uid(1));
+    await as(2);
     const original=await send(direct);
+    const targets=mid=>one("select count(*)::int from upwave_push_targets($1)",[mid]);
+    assert.equal(await targets(original),1);
+    await as(1);
+    await inbox(direct,"quiet","forever");
+    await as(2);
+    assert.equal(await targets(original),0);
+    await as(1);
+    await inbox(direct,"quiet","0");
+    await as(2);
     await as(1);
     assert.equal((await inbox()).find(c=>c.id===direct).unread,1);
     await inbox(direct,"read");
@@ -149,6 +169,11 @@ insert into chat_members(chat_id,user_id) select '${uid(8)}',id from profiles wh
     await as(3);
     await assert.rejects(chat(g, "poll", { text: "?", options: ["a", "b"] }), /access_denied/);
     const m = await send(g);
+    assert.equal(await targets(m),2);
+    await as(1);
+    await action(g,"notify",{alerts:"silent"});
+    await as(3);
+    assert.equal(await targets(m),1);
     await as(2);
     await action(g, "remove_message", { id: m });
     await action(g, "ban", { user: uid(3) });

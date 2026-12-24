@@ -37,6 +37,15 @@ module.exports = async function testInbox(page) {
     assert.equal(await page.locator(".chat-online").count(), 1);
     assert.equal(await page.locator(".chat-portrait:has(.ib-icon) img").getAttribute("src"), "upwave.svg");
     assert.equal(await items.nth(5).locator(".chat-item-bottom").count(), 0);
+    assert.equal(await page.locator("#notificationsButton").count(),0);
+    const signal=(sender,active)=>page.evaluate(payload=>window.incomingTyping({payload}),{chat:"2",sender,active});
+    const preview=items.nth(2).locator(".chat-item-message");
+    await signal("other",true);
+    assert.equal(await preview.textContent(),"Зайду через пару минут");
+    await signal("visible",true);
+    assert.equal(await preview.textContent(),"печатает…");
+    await signal("visible",false);
+    assert.equal(await preview.textContent(),"Зайду через пару минут");
     assert.deepEqual(await tabs.locator("span").allTextContents(), ["9", "1", "3", "5"]);
     for (const [width, theme] of [[390, "dark"], [320, "light"], [701, "dark"], [1440, "light"]]) {
         await page.setViewportSize({ width, height: 720 });

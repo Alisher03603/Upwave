@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import { dispatchPush } from "./notifications.js";
 
 const bucket = () => supabase.storage.from("upwave-chat");
 const formats = new Map([
@@ -29,18 +30,7 @@ export async function chatAction(chatId, action, args = {}) {
     });
     if (error) throw error;
 
-    // Медиа, опросы и пересылки создаются серверной RPC-функцией.
-    // Если она вернула новое сообщение, запускаем тот же push-процесс.
-    if (data?.message?.id) {
-        try {
-            const { error: pushError } = await supabase.functions.invoke("upwave-notifications", {
-                body: { action: "send", messageId: String(data.message.id) }
-            });
-            if (pushError) console.warn("Не удалось отправить push-уведомление:", pushError);
-        } catch (pushError) {
-            console.warn("Ошибка push-уведомления:", pushError);
-        }
-    }
+    if (data?.message?.id) void dispatchPush(data.message.id);
 
     // Storage разрешает удалять только свои файлы без ссылок в других чатах.
     if (action === "delete" && data.path) {

@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import { dispatchPush } from "./notifications.js";
 import { applyLatest, inboxIndex, applyPreferences } from "./inbox.js";
 
 /* ==============================
@@ -429,17 +430,7 @@ export async function sendChatMessage(chatId, senderId, content, sendNotificatio
         throw new Error("Не удалось отправить сообщение.");
     }
 
-    // Push нужен только для личных сообщений. Сбой уведомления не отменяет отправку.
-    if (sendNotification) {
-        try {
-            const { error: pushError } = await supabase.functions.invoke("upwave-notifications", {
-                body: { action: "send", messageId: String(data.id) }
-            });
-            if (pushError) console.warn("Не удалось отправить push-уведомление:", pushError);
-        } catch (pushError) {
-            console.warn("Ошибка push-уведомления:", pushError);
-        }
-    }
+    if (sendNotification) void dispatchPush(data.id);
 
     return {
         id: data.id,

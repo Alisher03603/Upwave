@@ -61,6 +61,7 @@ module.exports = async function browserTest({ one, g, user }) {
                     }},
                     channel(){return {
                         on(event,config,handler){
+                            if(config.event==='typing')window.incomingTyping=handler;
                             if(config.table==='messages')window.deliver=handler;
                             if(config.table==='upwave_inbox_events')window.inboxEvent=handler;
                             return this;
@@ -93,6 +94,7 @@ module.exports = async function browserTest({ one, g, user }) {
                 currentUser={id:"${user}",username:"user1"};
                 window.inviteCalls=[];
                 window.statusRequests=[];
+                initTyping(currentUser.id,()=>activeChat,()=>userChats);
                 window.roleForMap=role=>currentUser.role=role;
                 window.previewInbox = rows => {
                     userChats = rows;

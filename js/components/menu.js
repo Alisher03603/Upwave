@@ -1,5 +1,5 @@
 
-import { initNotificationsButton } from "../services/notifications.js";
+
 import { openProfile } from "../pages/profile.js";
 
 export function initMenu(currentUser) {
@@ -9,9 +9,7 @@ export function initMenu(currentUser) {
 
     // Меню доступно всем пользователям
     button.hidden = false;
-    const notificationsButton = document.getElementById("notificationsButton");
-    initNotificationsButton(notificationsButton);
-    notificationsButton?.addEventListener("click", closeMenu);
+
 
 
     function closeMenu() {

@@ -16,7 +16,7 @@ export function updateInviteManager(user) {
     const panel = document.getElementById("inviteManagerTemplate").content.cloneNode(true);
     const menuButton = panel.getElementById("inviteManagerButton");
     const overlay = panel.getElementById("inviteManagerOverlay");
-    document.getElementById("notificationsButton").after(menuButton);
+    document.getElementById("profileButton").after(menuButton);
     document.body.append(overlay);
     removePanel = () => {
         menuButton.remove();

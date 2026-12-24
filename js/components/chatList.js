@@ -1,5 +1,6 @@
 
 import {symbol,quiet} from "./inboxMenu.js";
+import { isTyping } from "../services/typing.js";
 import { chatTone } from "./chatIdentity.js";
 import { observeInbox } from "./inboxActivity.js";
 
@@ -237,7 +238,8 @@ export function renderChatList(
 
         const message = document.createElement("span");
         message.className = "chat-item-message";
-        message.textContent = chat.lastMessage || "";
+        message.classList.toggle("typing",isTyping(chat.id));
+        message.textContent = isTyping(chat.id) ? "печатает…" : chat.lastMessage || "";
         if (chat.lastMessage) {
             message.title = chat.lastMessage;
         }
@@ -270,7 +272,7 @@ export function renderChatList(
             bottom.append(badge);
         }
         content.append(top);
-        if (chat.lastMessage || chat.marked || chat.unread > 0) content.append(bottom);
+        if(chat.lastMessage || chat.marked || chat.unread > 0 || isTyping(chat.id)) content.append(bottom);
 
         item.append(portrait, content);
 

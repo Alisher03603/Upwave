@@ -3,13 +3,22 @@ import { checkMedia, extensions, isVideoPath, prepareMedia } from "./profileMedi
 
 const buckets = { avatar: "avatars", banner: "upwave-banners" };
 
+export async function sharedItems(id, section, cursor) {
+    const {data,error} = await supabase.rpc("upwave_portrait", {
+        p_user:id, p_section:section, p_before:cursor?.created_at ?? null, p_id:cursor?.id ?? null
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data : [];
+}
+
 export async function loadProfile(id, own) {
     const fields = "id, username, display_name, bio, avatar_url, role, created_at"
         + (own ? ", avatar_path" : "");
     const query = columns => supabase.from("profiles").select(columns).eq("id", id).single();
-    const [primary, details] = await Promise.all([
+    const [primary, details, portrait] = await Promise.all([
         query(fields + ", banner_path"),
-        supabase.rpc("upwave_profile_details", { p_user: id })
+        supabase.rpc("upwave_profile_details", { p_user: id }),
+        supabase.rpc("upwave_portrait", { p_user: id })
     ]);
     let result = primary;
     // Старые установки продолжают показывать профиль до применения миграции.
@@ -18,7 +27,13 @@ export async function loadProfile(id, own) {
     if (result.error) throw result.error;
     const row = result.data;
     const settings = details.data || {};
+    const card = portrait.data || {};
     return {
+        extended: Boolean(portrait.data && details.data && !portrait.error && !details.error),
+        legacyFrame: settings.frameColor || "#ffffff",
+        card: { accent:"#e6a17b", shape:"soft", motif:"swell", x:50, y:50, zoom:100,
+            interests:"", shareStatus:true, shareInterests:true, shareGroups:true, shareMedia:true,
+            ...card, status:card.status || "" },
         id: row.id, username: row.username, displayName: row.display_name,
         bio: row.bio || "", role: row.role, createdAt: row.created_at,
         avatarUrl: row.avatar_url, avatarPath: row.avatar_path,
@@ -128,8 +143,10 @@ export async function saveProfile(profile, fields, images, stillOwner) {
         if (!stillOwner()) throw new Error("Профиль закрыт.");
         submitted = true;
         const result = profile.supportsSettings
-            ? await supabase.rpc("upwave_save_profile", {
-                p_user: profile.id, p_changes: changes, p_settings: fields.settings
+            ? await supabase.rpc(profile.extended ? "upwave_portrait_save" : "upwave_save_profile", {
+                ...(profile.extended ? { p_card:fields.card } : {}),
+                p_user: profile.id, p_changes: changes,
+                p_settings: profile.extended ? fields.settings : {...fields.settings, frameColor:profile.legacyFrame}
             })
             : await supabase.from("profiles").update(changes).eq("id", profile.id)
                 .select("id, username, display_name, bio").single();
@@ -140,6 +157,7 @@ export async function saveProfile(profile, fields, images, stillOwner) {
             throw new Error("Не удалось сохранить профиль. Проверьте соединение и права доступа.");
         }
         const saved = result.data;
+        if (profile.extended) media.card = { ...fields.card, expires:saved.expires };
         if ("banner" in images && stillOwner()) {
             forgetBanner(profile.bannerPath);
             if (images.banner) {

@@ -1,3 +1,4 @@
+import { inboxAction } from "../services/inbox.js";
 import { groupAction, groupSpace, groupFeed, groupError, groupImage } from "../services/groups.js";
 import { signAttachment } from "../services/chatActions.js";
 import { el, button, byId } from "./chatDetails.js";
@@ -754,11 +755,18 @@ export function initGroups(api) {
         page("Настройки");
         const pick = select(
             { all: "Все сообщения", mentions: "Только @упоминания", silent: "Без уведомлений" },
-            self.alerts
+            Date.parse(chat.quietUntil)>Date.now()?"silent":self.alerts
         );
-        pick.onchange = () => run(save("notify", { alerts: pick.value }));
+        pick.onchange = () => run(async()=>{
+            if(pick.value!=="silent" && Date.parse(chat.quietUntil)>Date.now()){
+                await inboxAction(chat,"quiet",0);
+                chat.quietUntil=null;
+            }
+            await save("notify",{alerts:pick.value})();
+            document.dispatchEvent(new Event("upwave:alerts"));
+        });
         body.append(
-            label("Уведомления в приложении", pick),
+            label("Уведомления группы", pick),
             hint("Для других открытых чатов. Счётчик непрочитанных сохраняется.")
         );
         if (Date.parse(self.until) > Date.now())

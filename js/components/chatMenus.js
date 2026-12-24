@@ -1,7 +1,12 @@
 import { acceptedFiles, checkFile } from "../services/chatActions.js";
 import { button, byId, el } from "./chatDetails.js";
 
+import { enablePush, pushLabel } from "../services/notifications.js";
+import { inboxAction } from "../services/inbox.js";
+import { groupAction } from "../services/groups.js";
+
 const icons = {
+    bell:"M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0",
     copy: "M9 9h11v12H9z M15 6V3H4v12h2",
     forward: "M4 19c0-7 3-11 10-11V4l7 7-7 7v-4c-4 0-7 1-10 5Z",
     pin: "m14 3 7 7-3 1-5 5-1 4-8-8 4-1 5-5z M8 16l-5 5",
@@ -108,6 +113,31 @@ export function initChatMenus({ current, chats, jump, run, notify, showGroup }) 
         const chat = current();
         if (!chat) return;
         show("Действия чата");
+        if (!chat.saved) {
+            const muted=Date.parse(chat.quietUntil)>Date.now() || chat.alerts==="silent";
+            const toggle=async()=>{
+                busy(true);
+                try {
+                    if(muted && chat.type==="group" && chat.alerts==="silent"){
+                        await groupAction(chat.id,"notify",{alerts:"all"});
+                        chat.alerts="all";
+                    }
+                    await inboxAction(chat,"quiet",muted?0:"forever");
+                    chat.quietUntil=muted?null:"9999-12-31";
+                    document.dispatchEvent(new Event("upwave:alerts"));
+                    close();
+                    notify(muted?"Уведомления включены":"Уведомления отключены");
+                } catch {busy(false);error.textContent="Не удалось изменить уведомления.";}
+            };
+            body.append(option("bell",muted?"Включить уведомления":"Отключить уведомления",toggle));
+            if(!("Notification" in window) || Notification.permission!=="granted" || !document.documentElement.hasAttribute("data-push-ready")){
+                body.append(option("bell",pushLabel(),async()=>{
+                    busy(true);
+                    try{await enablePush();close();notify("Устройство подключено");}
+                    catch(e){busy(false);error.textContent=e.message;}
+                }));
+            }
+        }
         if (chat.pins?.length) body.append(option("pin", "Закреплённые сообщения", pins));
         if (!chat.saved && chat.type !== "group") {
             body.append(option("block", chat.blocked ? "Разблокировать" : "Заблокировать", block));

@@ -1,12 +1,8 @@
-import { prepareMedia } from "../services/profileMedia.js";
+import { icons } from "./portrait.js";
+import { prepareUpload } from "../services/profileMedia.js";
 import { saveProfile } from "../services/profileService.js";
 
 const byId = id => document.getElementById(id);
-const colors = [
-    ["#ffffff", "Белый"], ["#67ebca", "Мята"], ["#6cc9ff", "Небо"],
-    ["#b49aff", "Сирень"], ["#ff92b3", "Пион"], ["#ffc276", "Абрикос"]
-];
-
 // Региональные коды ISO 3166-1. Названия локализует браузер.
 const regions = new Intl.DisplayNames(["ru"], { type: "region" });
 const countryCodes = ("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ " +
@@ -20,79 +16,11 @@ export function countryName(code) {
     return code && countryCodes.includes(code) ? regions.of(code) : "";
 }
 
-// Берём небольшой срез палитры, чтобы даже большое фото не копировалось целиком.
-function coverColor(source) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 32;
-    canvas.height = 18;
-    const context = canvas.getContext("2d");
-    context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    const sums = [0, 0, 0];
-    let weight = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i + 3] < 128) continue;
-        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-        const saturation = Math.max(r, g, b) - Math.min(r, g, b);
-        const w = 1 + saturation * saturation / 256;
-        weight += w;
-        sums[0] += r * w;
-        sums[1] += g * w;
-        sums[2] += b * w;
-    }
-    if (!weight) return "#ffffff";
-    const light = Math.max(0, 196 - Math.max(...sums) / weight);
-    return "#" + sums.map(sum => Math.round(sum / weight + light).toString(16).padStart(2, "0")).join("");
-}
-
-function setupPalette(color, onChange) {
-    const input = byId("frameColor");
-    const palette = byId("profilePalette");
-    const choices = [];
-    function select(value) {
-        input.value = value;
-        byId("profileHero").style.setProperty("--frame-color", value);
-        byId("matchCover").style.setProperty("--frame-color", value);
-        for (const button of choices) {
-            button.setAttribute("aria-pressed", String(button.value === value));
-        }
-        palette.lastElementChild.style.setProperty("--chosen", value);
-    }
-    for (const [value, label] of colors) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "frame-swatch";
-        button.value = value;
-        button.title = label;
-        button.setAttribute("aria-label", label);
-        button.style.setProperty("--swatch", value);
-        button.onclick = () => { select(value); onChange(); };
-        choices.push(button);
-        palette.insertBefore(button, palette.lastElementChild);
-    }
-    select(color.toLowerCase());
-    input.oninput = () => select(input.value);
-    const match = byId("matchCover");
-    match.hidden = byId("profileBanner").hidden && byId("profileVideo").hidden;
-    match.onclick = () => {
-        const source = byId("profileVideo").hidden ? byId("profileBanner") : byId("profileVideo");
-        const message = byId("profileFileError");
-        if (source.tagName === "VIDEO" ? source.readyState < 2 : !source.naturalWidth) {
-            message.textContent = "Обложка ещё загружается. Попробуйте через пару секунд.";
-            return;
-        }
-        select(coverColor(source));
-        message.textContent = "";
-        onChange();
-        byId("profilePreview").scrollIntoView({ block: "center" });
-    };
-}
-
-export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, stillOwner, updatePlayback }) {
+export function mountEditor({ profile, preview, showBanner, showAvatar, onSaved, stillOwner, updatePlayback }) {
     const editor = byId("profileEditor");
     editor.replaceChildren(byId("profileEditTemplate").content.cloneNode(true));
     editor.hidden = false;
-    byId("profilePreview").append(byId("profileHero"));
+    icons(editor);
     const form = byId("profileForm");
     const fields = byId("profileFields");
     const message = byId("profileFileError");
@@ -102,32 +30,39 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
     const active = () => form.isConnected && stillOwner();
     let dirty = false;
 
-    function showSection(personal) {
-        byId("showAppearance").setAttribute("aria-pressed", String(!personal));
-        byId("showPersonal").setAttribute("aria-pressed", String(personal));
-        byId("appearanceFields").hidden = personal;
-        byId("personalFields").hidden = !personal;
-        byId("profileOverlay").scrollTop = 0;
-        updatePlayback();
+    const tabs = [...form.querySelectorAll("[data-tab]")];
+    function showSection(id) {
+        for (const tab of tabs) {
+            tab.setAttribute("aria-pressed", String(tab.dataset.tab===id));
+            byId(tab.dataset.tab).hidden=tab.dataset.tab!==id;
+        }
+        editor.scrollTop=0;
     }
-    byId("showAppearance").onclick = () => showSection(false);
-    byId("showPersonal").onclick = () => showSection(true);
-    byId("profileName").value = profile.displayName || "";
-    byId("profileUsername").value = profile.username;
-    const bio = byId("profileBio");
-    bio.value = profile.bio;
-    bio.oninput = () => { byId("bioCounter").textContent = bio.value.length + " / 160"; };
-    bio.oninput();
-    form.oninput = () => { dirty = true; };
-    byId("profileName").oninput = event => {
-        const name = event.target.value.trim() || profile.username;
-        byId("profileDisplayName").textContent = name;
-        byId("profileInitial").textContent = Array.from(name)[0].toUpperCase();
-    };
-    byId("profileUsername").oninput = event => {
-        byId("profileHandle").textContent = "@" + event.target.value.trim().toLowerCase();
-    };
-
+    for(const tab of tabs) tab.onclick=()=>showSection(tab.dataset.tab);
+    byId("profileName").value=profile.displayName || "";
+    byId("profileUsername").value=profile.username;
+    const bio=byId("profileBio");
+    bio.value=profile.bio;
+    const card=profile.card;
+    const status=byId("personalStatus");
+    const duration=byId("statusDuration");
+    const valid=card.expires && Date.parse(card.expires)>Date.now();
+    status.value=(!card.expires || valid) ? card.status : "";
+    duration.options[0].hidden=!valid;
+    duration.value=valid ? "-1" : "0";
+    byId("personalInterests").value=card.interests;
+    const styleKeys=["accent","shape","motif","x","y","zoom"];
+    const privacy=["shareStatus","shareInterests","shareGroups","shareMedia"];
+    for(const key of styleKeys) byId(key).value=card[key];
+    for(const key of privacy) byId(key).checked=card[key];
+    for(const set of form.querySelectorAll("[data-extended]")) set.disabled=!profile.extended;
+    const counters=new Map();
+    for(const input of form.querySelectorAll("[maxlength]")) {
+        const count=document.createElement("small");
+        count.className="portrait-count";
+        input.before(count);
+        counters.set(input,count);
+    }
     const birth = byId("birthDate");
     const today = new Date();
     birth.max = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -142,14 +77,53 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
     shareDay.checked = profile.showBirthday;
     shareCountry.checked = profile.showCountry;
     function updateChoices() {
-        shareDay.disabled = !birth.value;
-        shareCountry.disabled = !country.value;
+        shareDay.disabled = !profile.supportsSettings || !birth.value;
+        shareCountry.disabled = !profile.supportsSettings || !country.value;
         if (!birth.value) shareDay.checked = false;
         if (!country.value) shareCountry.checked = false;
     }
     birth.onchange = country.onchange = updateChoices;
     updateChoices();
-    byId("settingsUnavailable").hidden = profile.supportsSettings;
+    byId("settingsUnavailable").hidden = profile.extended;
+    let guest=false;
+    const guestButton=byId("guestPreview");
+    function readCard(){
+        const result={status:status.value.trim(), interests:byId("personalInterests").value.trim(), duration:Number(duration.value)};
+        for(const key of styleKeys) result[key]=byId(key).type==="range"?Number(byId(key).value):byId(key).value;
+        for(const key of privacy) result[key]=byId(key).checked;
+        return result;
+    }
+    function refresh(){
+        for(const [input,count] of counters) count.textContent=input.value.length+" / "+input.maxLength;
+        const next=readCard();
+        next.expires=next.duration<0?card.expires:next.duration?new Date(Date.now()+next.duration*60000).toISOString():null;
+        preview({...profile,displayName:byId("profileName").value.trim(),username:byId("profileUsername").value.trim().toLowerCase(),
+            bio:bio.value.trim(),country:country.value,birthDate:birth.value,showBirthday:shareDay.checked,
+            showCountry:shareCountry.checked,card:next},guest);
+        byId("cropControls").hidden=!("banner" in media?media.banner:profile.bannerPath);
+        duration.disabled=!status.value.trim();
+    }
+    guestButton.onclick=()=>{
+        guest=!guest;
+        guestButton.setAttribute("aria-pressed",String(guest));
+        refresh();
+        byId("profileOverlay").scrollTop=0;
+    };
+    form.oninput=()=>{dirty=true;refresh();};
+    byId("cropReset").onclick=()=>{
+        byId("x").value=byId("y").value=50;
+        byId("zoom").value=100;
+        form.oninput();
+    };
+    for(const color of ["#e6a17b","#bf7c8c","#9294ca","#78a9ce","#83b398","#c4ab68"]){
+        const b=document.createElement("button");
+        b.type="button";
+        b.style.background=color;
+        b.setAttribute("aria-label","Акцент "+color);
+        b.onclick=()=>{byId("accent").value=color;form.oninput();};
+        byId("swatches").append(b);
+    }
+    refresh();
     byId("privateFields").disabled = !profile.supportsSettings;
     if (!profile.supportsSettings) {
         byId("bannerFileInput").accept = "image/jpeg,image/png,image/webp";
@@ -182,6 +156,7 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
             dirty = true;
             if (kind === "banner") {
                 showBanner(item);
+                byId("cropReset").onclick();
                 byId("bannerSelection").textContent = item
                     ? (item.video ? "Живая обложка" : "Фото") + " · " + (item.file.size / 1048576).toFixed(1) + " МБ"
                     : "Будет использован стандартный фон";
@@ -197,7 +172,7 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
             message.textContent = "";
             busy(true, "Проверяем…");
             try {
-                const item = await prepareMedia(kind, file, profile.supportsSettings);
+                const item = await prepareUpload(kind, file, profile.supportsSettings);
                 if (active()) replace(item);
                 else URL.revokeObjectURL(item.url);
             } catch (error) {
@@ -209,10 +184,10 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
     }
     bindFile("avatar", profile.avatarUrl);
     bindFile("banner", profile.bannerPath);
-    back.onclick = cancel;
+    back.onclick = () => byId("profileClose").click();
     // Открываем нужный раздел до показа браузером ошибки скрытого поля.
     form.addEventListener("invalid", event => {
-        if (byId("personalFields").contains(event.target)) showSection(true);
+        if (byId("personalFields").contains(event.target)) showSection("personalFields");
     }, true);
     form.onsubmit = async event => {
         event.preventDefault();
@@ -220,7 +195,7 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
         const displayName = byId("profileName").value.trim();
         const username = byId("profileUsername").value.trim().toLowerCase();
         if (!displayName) {
-            showSection(true);
+            showSection("personalFields");
             message.textContent = "Введите имя.";
             byId("profileName").focus();
             return;
@@ -235,7 +210,7 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
         busy(true, "Сохранение…");
         try {
             const saved = await saveProfile(profile, {
-                displayName, username, bio: bio.value.trim(), settings
+                displayName, username, bio: bio.value.trim(), settings, card:readCard()
             }, media, active);
             if (active()) onSaved(saved);
         } catch (error) {
@@ -244,7 +219,7 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
             busy(false);
         }
     };
-    byId("showAppearance").focus({ preventScroll: true });
+    guestButton.focus({ preventScroll: true });
     updatePlayback();
 
     return {
@@ -252,7 +227,6 @@ export function mountEditor({ profile, showBanner, showAvatar, cancel, onSaved, 
         get busy() { return fields.disabled; },
         get changedBanner() { return "banner" in media; },
         dispose() {
-            byId("profileContent").prepend(byId("profileHero"));
             for (const item of Object.values(media)) {
                 if (item) URL.revokeObjectURL(item.url);
             }

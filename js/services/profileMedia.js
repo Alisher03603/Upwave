@@ -55,6 +55,27 @@ function checkVideo(url) {
     });
 }
 
+// Optimize new large JPEGs once, before preview. Never transcode stored media or video.
+export async function prepareUpload(kind, file, extended) {
+    checkMedia(kind, file, extended);
+    if (file.type === "image/jpeg" && file.size > 256 * 1024 && window.createImageBitmap) {
+        const bitmap = await createImageBitmap(file);
+        try {
+            const ratio = Math.min(1, (kind === "avatar" ? 1024 : 2560) / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+            canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+            const ctx = canvas.getContext("2d");
+            if (ctx) {
+                ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                const reduced = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", .9));
+                if (reduced?.type === "image/webp" && reduced.size < file.size * .9) file = reduced;
+            }
+        } finally { bitmap.close(); }
+    }
+    return prepareMedia(kind, file, extended);
+}
+
 // Validate both local previews and downloaded covers before using them.
 export async function prepareMedia(kind, file, extended = true) {
     const video = checkMedia(kind, file, extended);

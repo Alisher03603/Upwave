@@ -32,7 +32,7 @@ self.addEventListener("push", event => {
             body,
             icon: new URL("upwave-192.png", self.registration.scope).href,
             badge: new URL("upwave-192.png", self.registration.scope).href,
-            tag: data.tag || "upwave-message",
+            tag: data.chatId ? "upwave-chat-"+data.chatId : data.tag || "upwave-message",
             renotify: true,
             timestamp: data.createdAt || Date.now(),
             data: {

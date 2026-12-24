@@ -1,3 +1,4 @@
+import { icons, role, decorate, shared, viewMedia } from "./portrait.js";
 import {
     loadProfile, downloadBanner, warmBanner, clearBannerCache
 } from "../services/profileService.js";
@@ -11,14 +12,21 @@ const more = byId("profileMore");
 const video = byId("profileVideo");
 const playback = byId("profilePlayback");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+icons(panel);
+let openGroup;
 let owner;
+video.addEventListener("viewerclosed", updatePlayback);
+window.addEventListener("beforeunload", e=>{
+    if (view?.editor?.dirty) { e.preventDefault(); e.returnValue=""; }
+});
 let writeTo;
 let view;
 let returning = false;
 let prepared;
 let feedbackTimer;
 
-export function setProfileUser(user, onWrite) {
+export function setProfileUser(user, onWrite, onGroup) {
+    openGroup = onGroup;
     if (owner?.id !== user?.id) {
         closeProfile();
         prepared = null;
@@ -93,7 +101,7 @@ function releaseVideo() {
 
 function updatePlayback() {
     if (video.hidden || !view) return;
-    const playing = !view.paused && !document.hidden && !byId("appearanceFields")?.hidden;
+    const playing = !view.paused && !document.hidden && !byId("profileViewer").open;
     playback.textContent = view.paused ? "Воспроизвести" : "Пауза";
     if (!playing) {
         video.pause();
@@ -128,8 +136,7 @@ function showPhoto(id, url) {
 
 function showBanner(item) {
     byId("profileFullBanner").hidden = !item;
-    const match = byId("matchCover");
-    if (match) match.hidden = !item;
+    byId("coverTap").disabled=!item && !panel.classList.contains("editing");
     showPhoto("profileBanner", item && !item.video ? item.url : null);
     if (!item?.video) {
         if (!video.hidden) releaseVideo();
@@ -147,6 +154,11 @@ function showBanner(item) {
 
 function dispose() {
     if (!view) return;
+    byId("profileViewer").close();
+    clearInterval(view.expiration);
+    byId("shared").hidden=true;
+    byId("sharedList").replaceChildren();
+    byId("portraitInfo").hidden=true;
     view.editor?.dispose();
     view.stopActivity?.();
     view = null;
@@ -154,7 +166,7 @@ function dispose() {
     feedback("");
     showBanner(null);
     showPhoto("profilePhoto", null);
-    panel.classList.remove("cover-only", "editing");
+    panel.classList.remove("editing");
     more.hidden = true;
     byId("profileAction").replaceChildren();
     byId("profileContent").hidden = true;
@@ -184,7 +196,10 @@ function leaveEditor(state, back = false) {
 
 function goBack(back = false) {
     if (!view) return;
-    if (!back && !menu.hidden) {
+    if (byId("profileViewer").open) {
+        byId("profileViewer").close();
+        if (back) history.pushState(view.editor ? {upwaveEditor:true} : {upwaveProfile:true}, "");
+    } else if (!back && !menu.hidden) {
         toggleMenu(false);
         more.focus();
     } else if (view.editor) {
@@ -193,9 +208,8 @@ function goBack(back = false) {
             return;
         }
         leaveEditor(view, back);
-    } else if (panel.classList.contains("cover-only") || view.asGuest) {
+    } else if (view.asGuest) {
         if (back) history.pushState({ upwaveProfile: true }, "");
-        panel.classList.remove("cover-only");
         view.asGuest = false;
         render(view);
     } else {
@@ -238,21 +252,21 @@ byId("profileViewAs").onclick = () => {
     view.asGuest = true;
     render(view);
 };
-byId("profileFullBanner").onclick = () => {
-    panel.classList.add("cover-only");
-    byId("profileTitle").textContent = "Обложка";
-    more.hidden = true;
-    panel.scrollTop = 0;
-    byId("profileClose").focus();
-};
+byId("profileFullBanner").onclick = () => viewMedia(view.banner?.url,view.banner?.video,true);
+byId("coverTap").onclick = () => view.editor ? byId("changeBannerButton").click() : byId("profileFullBanner").click();
+byId("avatarTap").onclick = () => view.editor ? byId("changeAvatarButton").click() : viewMedia(view.profile.avatarUrl);
+byId("profileHandle").onclick = () => { if(!view.editor) byId("profileCopy").click(); };
 
 function canEdit(state) {
     return state === view && state.own && !state.asGuest && state.profile.id === owner?.id;
 }
 
-function profileFacts(state) {
-    const p = state.profile;
-    const privateView = canEdit(state);
+function profileFacts(state,p=state.profile,guest=state.asGuest) {
+    const privateView = state.own && !guest;
+    decorate(p.card,guest);
+    byId("profileDisplayName").textContent=p.displayName || p.username;
+    byId("profileHandle").textContent="@"+p.username;
+    byId("profileInitial").textContent=Array.from(p.displayName || p.username || "?")[0].toUpperCase();
     const birthday = state.own
         ? (privateView || p.showBirthday) && p.birthDate?.slice(5)
         : p.birthday;
@@ -266,9 +280,7 @@ function profileFacts(state) {
         ? new Date((privateView ? p.birthDate : "2000-" + birthday) + "T00:00:00Z")
             .toLocaleDateString("ru-RU", format) : "";
     byId("profileDescription").textContent = p.bio || "Описание пока не добавлено";
-    byId("profileRole").textContent = ({
-        owner: "Владелец Upwave", moderator: "Модератор"
-    })[p.role] || "Пользователь";
+    role(p.role);
     byId("profileSince").textContent = p.createdAt
         ? new Date(p.createdAt).toLocaleDateString("ru-RU", {
             day: "numeric", month: "long", year: "numeric"
@@ -282,10 +294,20 @@ function render(state) {
     byId("profileViewAs").hidden = !canEdit(state);
     byId("profileTitle").textContent = state.asGuest ? "Вид для собеседников"
         : state.own ? "Мой профиль" : "Профиль";
-    byId("profileDisplayName").textContent = profile.displayName || profile.username;
-    byId("profileHandle").textContent = "@" + profile.username;
-    byId("profileInitial").textContent = Array.from(profile.displayName || profile.username || "?")[0].toUpperCase();
     profileFacts(state);
+    byId("portraitInfo").hidden=false;
+    byId("avatarTap").disabled=!profile.avatarUrl;
+    clearInterval(state.expiration);
+    if(profile.card.expires) state.expiration=setInterval(()=>{
+        if(!state.editor && Date.parse(profile.card.expires)<=Date.now()){
+            byId("portraitStatus").hidden=true;
+            clearInterval(state.expiration);
+        }
+    },1000);
+    if (!state.own && profile.extended) shared(profile,async id=>{
+        await openGroup(id,()=>view===state);
+        if(view===state) closeProfile();
+    },()=>view===state);
     showPhoto("profilePhoto", profile.avatarUrl);
     byId("profilePhoto").onerror = event => { event.target.hidden = true; };
     showBanner(state.banner);
@@ -316,7 +338,9 @@ function render(state) {
             }
         };
     }
+    action.dataset.icon=state.asGuest?"back":state.own?"edit":"send";
     byId("profileAction").replaceChildren(action);
+    icons(byId("profileAction"));
     byId("profileContent").hidden = false;
     panel.scrollTop = 0;
 }
@@ -328,14 +352,15 @@ function edit(state) {
     if (history.state?.upwaveProfile) history.pushState({ upwaveEditor: true }, "");
     panel.classList.add("editing");
     byId("profileTitle").textContent = "Настройки профиля";
-    byId("profileContent").hidden = true;
+    byId("avatarTap").disabled=false;
+    byId("coverTap").disabled=!state.profile.supportsBanner;
     byId("profileAction").replaceChildren();
     state.editor = mountEditor({
         profile: state.profile,
+        preview:(draft,guest)=>profileFacts(state,draft,guest),
         showBanner, updatePlayback,
         showAvatar: url => showPhoto("profilePhoto", url),
         stillOwner: () => canEdit(state),
-        cancel: () => leaveEditor(state),
         onSaved({ banner, ...saved }) {
             if ("bannerPath" in saved) {
                 state.banner = banner || null;
@@ -386,6 +411,7 @@ export async function openUserProfile(userId) {
     view = state;
     byId("profileTitle").textContent = "Профиль";
     const notice = byId("profileNotice");
+    byId("profileContent").hidden=false;
     notice.textContent = "Загрузка профиля…";
     if (!panel.open) {
         if (window.matchMedia("(max-width: 700px)").matches) {
